@@ -40,10 +40,11 @@ class SessionTest {
 			"*#18*51*113##",         // counter that doesn't exist
 			"*#18*5199*113##",       // counter that doesn't exist
 			"*#18*5101*999##",       // unknown dimension
-			"*#18*5101*511#11#26##", // energy history: not supported yet
+			"*#18*5101*512#11##",    // 512 / 513 / 514: no request in the spec (commands 58 / 59 / 510)
 			"*#18*5101*513#11##",
 			"*#18*5101*514#11##",
-			"*18*57#11#26*5101##",
+			"*#18*5101*72#1##",      // totalizers: not supported
+			"*18*75#1*5101##",       // reset totalizers: not supported
 			"*#13**99##",            // unknown gateway dimension
 			"*#13**15*200##",        // a status frame sent to the gateway
 			"*1*1*##",               // wrong frame

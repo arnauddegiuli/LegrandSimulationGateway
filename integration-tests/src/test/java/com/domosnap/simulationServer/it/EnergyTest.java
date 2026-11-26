@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.domosnap.engine.adapter.openwebnet.conversion.core.CommandEnum;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+
 /**
  * openwebnet-simulator-fixes.md fix 1: active power subscription (WHO 18, dimension 1200).
  */
@@ -39,13 +42,16 @@ class EnergyTest {
 			assertEquals(List.of(ACK), command.request("*#18*5101*#1200#1*10##"));
 
 			List<String> frames = monitor.readFor(5 * SimulatorFixture.SUBSCRIPTION_PERIOD_MS);
-			List<String> power = frames.stream().filter(f -> f.matches(ACTIVE_POWER)).toList();
+			// §5.2.15: the subscription is confirmed on the monitor, then the active power
+			assertEquals("*#18*5101*1200#1*10##", frames.get(0), frames.toString());
+			List<String> power = frames.subList(1, frames.size());
 			assertTrue(power.size() >= 3, "active power frames: " + frames);
-			assertTrue(frames.stream().noneMatch(f -> f.equals(ACK) || f.equals(NACK)), frames.toString());
+			assertTrue(power.stream().allMatch(f -> f.matches(ACTIVE_POWER)), frames.toString());
 
-			// End of the subscription
+			// End of the subscription (§5.2.16)
 			assertEquals(List.of(ACK), command.request("*#18*5101*#1200#1*0##"));
-			monitor.readFor(2 * SimulatorFixture.SUBSCRIPTION_PERIOD_MS); // a frame may already be on its way
+			List<String> end = monitor.readFor(2 * SimulatorFixture.SUBSCRIPTION_PERIOD_MS);
+			assertTrue(end.contains("*#18*5101*1200#1*0##"), "end of the subscription: " + end);
 			List<String> after = monitor.readFor(4 * SimulatorFixture.SUBSCRIPTION_PERIOD_MS);
 			assertTrue(after.stream().noneMatch(f -> f.matches(ACTIVE_POWER)), "after the end: " + after);
 		}
@@ -59,8 +65,10 @@ class EnergyTest {
 			List<String> frames = monitor.readFor(4 * SimulatorFixture.SUBSCRIPTION_PERIOD_MS);
 			assertEquals(List.of(ACK), command.request("*#18*5102*#1200#1*0##"));
 
-			assertTrue(!frames.isEmpty(), "no frame");
-			assertTrue(frames.stream().allMatch(f -> f.matches("\\*#18\\*5102\\*113\\*\\d+##")), frames.toString());
+			assertEquals("*#18*5102*1200#1*1##", frames.get(0), frames.toString());
+			List<String> power = frames.subList(1, frames.size());
+			assertTrue(!power.isEmpty(), "no active power: " + frames);
+			assertTrue(power.stream().allMatch(f -> f.matches("\\*#18\\*5102\\*113\\*\\d+##")), frames.toString());
 		}
 	}
 
@@ -88,14 +96,10 @@ class EnergyTest {
 	}
 
 	@Test
-	void totalizersAreStillAnswered() throws Exception {
-		try (OpenWebNetClient command = OpenWebNetClient.command(simulator.port())) {
-			assertEquals(List.of("*#18*5101*51*2005412##", ACK), command.request("*#18*5101*51##"));
-			assertEquals(List.of("*#18*5101*53*20542##", ACK), command.request("*#18*5101*53##"));
-			assertEquals(List.of("*#18*5101*54*11235##", ACK), command.request("*#18*5101*54##"));
-			List<String> power = command.request("*#18*5101*113##");
-			assertTrue(power.get(0).matches(ACTIVE_POWER), power.toString());
-			assertEquals(ACK, power.get(1));
-		}
+	void subscriptionEventIsAStatusFrameForTheEngine() throws Exception {
+		CommandParser parser = CommandParser.parse("*#18*5101*1200#1*10##");
+		assertEquals(CommandEnum.DIMENSION_STATUS, parser.getType());
+		assertEquals("1200", parser.getDimension());
+		assertEquals(List.of("1"), parser.getDimensionParams());
 	}
 }

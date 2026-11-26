@@ -2,6 +2,7 @@ package com.domosnap.simulationServer.it;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 
 import com.domosnap.simulationServer.ControllerStateManagement;
 import com.domosnap.simulationServer.Server;
@@ -24,13 +25,20 @@ final class SimulatorFixture implements AutoCloseable {
 	private final Thread thread;
 
 	SimulatorFixture() throws IOException {
+		this(Clock.systemDefaultZone());
+	}
+
+	/**
+	 * @param clock clock of the simulated energy consumption
+	 */
+	SimulatorFixture(Clock clock) throws IOException {
 		System.setProperty(EnergySimulator.SUBSCRIPTION_PERIOD_PROPERTY, String.valueOf(SUBSCRIPTION_PERIOD_MS));
 		server = new Server(0);
 
 		ControllerStateManagement.registerControllerCommand(new LightSimulator(new StatusManager(resource("light.properties"))));
 		ControllerStateManagement.registerControllerCommand(new GatewaySimulator());
 		energy = new EnergySimulator(new StatusManager(resource("energystatus.properties")),
-				new DimensionManager(resource("energydimension.properties")));
+				new DimensionManager(resource("energydimension.properties")), clock);
 		ControllerStateManagement.registerControllerCommand(energy);
 
 		thread = new Thread(server::start, "simulator-under-test");
