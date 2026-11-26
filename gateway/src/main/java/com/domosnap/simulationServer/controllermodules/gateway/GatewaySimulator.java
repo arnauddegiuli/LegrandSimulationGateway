@@ -282,7 +282,7 @@ public class GatewaySimulator implements ControllerSimulator {
 				sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
 			}
 			sb.setLength(sb.length() - 1);
-			return MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {
+			return MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {
 					getWho(), where, dimensionStr, sb.toString() })
 					+ OpenWebNetConstant.ACK;
 		} catch (ParseException e) {

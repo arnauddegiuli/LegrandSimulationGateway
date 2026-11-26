@@ -48,7 +48,7 @@ public class HeatingCommand {
 		DesiredTemperature dt = new DesiredTemperature();
 		dt.setDesiredTemperature(temperature);
 		dt.setMode(1);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
+		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
 	}
 	
 	/**
@@ -58,7 +58,7 @@ public class HeatingCommand {
 	public String currentTemperature(double temperature, String address) {
 		MeasureTemperature dt = new MeasureTemperature();
 		dt.setMeasuredTemperature(temperature);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
+		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
 	}
 	
 	private String formatDimension(List<DimensionValue> valueList) {

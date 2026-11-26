@@ -56,7 +56,7 @@ public class GatewayCommand {
 		d.setStateValue(new DateState(c.getTime()));
 		return ControllerStateManagement.executeCommand(
 				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_COMMAND,
+						OpenWebNetConstant.DIMENSION_WRITE,
 						new Object[] {
 								GatewayStatusConverter.OPEN_WEB_WHO,
 								"", 
@@ -85,7 +85,7 @@ public class GatewayCommand {
 
 		return ControllerStateManagement.executeCommand(
 				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_COMMAND,
+						OpenWebNetConstant.DIMENSION_WRITE,
 						new Object[] {
 								GatewayStatusConverter.OPEN_WEB_WHO,
 								"",
@@ -115,7 +115,7 @@ public class GatewayCommand {
 
 		return ControllerStateManagement.executeCommand(
 				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_COMMAND,
+						OpenWebNetConstant.DIMENSION_WRITE,
 						new Object[] {
 								GatewayStatusConverter.OPEN_WEB_WHO,
 								"",

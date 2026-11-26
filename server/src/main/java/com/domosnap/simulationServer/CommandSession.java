@@ -109,7 +109,7 @@ public class CommandSession {
 			else {
 				try {
 					OpenWebNetCommand parser = new OpenWebNetCommand(lue);
-					if (parser.isStandardCommand() || parser.isDimensionCommand()) {
+					if (parser.isStandardCommand() || parser.isDimensionWrite()) {
 						write(ControllerStateManagement.executeCommand(lue));
 					} else {
 						List<String> result = ControllerStateManagement.executeStatus(lue);

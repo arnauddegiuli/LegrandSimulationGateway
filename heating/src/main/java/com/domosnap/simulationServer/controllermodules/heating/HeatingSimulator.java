@@ -233,7 +233,7 @@ public class HeatingSimulator implements ControllerSimulator {
 					sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
 				}
 				sb.setLength(sb.length() - 1);
-				return MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {
+				return MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {
 						getWho(), where, dimension, sb.toString() });
 			} else {
 				throw new UnsupportedOperationException("Command not supported [" + where + ":" + dimension +  "]");
