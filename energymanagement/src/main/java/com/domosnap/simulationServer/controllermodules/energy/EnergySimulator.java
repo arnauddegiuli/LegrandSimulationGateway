@@ -3,7 +3,7 @@ package com.domosnap.simulationServer.controllermodules.energy;
  * #%L
  * DomoSnap Legrand Simulation Gateway Energy Management Module
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -29,12 +29,14 @@ import java.util.List;
 import java.util.MissingResourceException;
 import java.util.Random;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.counter.CounterConverter;
-import com.domosnap.engine.controller.counter.PowerCounter;
+import com.domosnap.engine.Log;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.counter.CounterConverter;
+import com.domosnap.engine.device.counter.PowerCounter;
+import com.domosnap.simulationServer.Server;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 import com.domosnap.simulationServer.controllermodules.DimensionManager;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
@@ -44,6 +46,7 @@ public class EnergySimulator implements ControllerSimulator {
 
 	private static StatusManager statusList;
 	private static DimensionManager dimensionListManager;
+	private final Log log = new Log(EnergySimulator.class.getSimpleName());
 
 	public EnergySimulator(StatusManager statusList, DimensionManager sm) {
 		EnergySimulator.statusList = statusList;
@@ -65,17 +68,14 @@ public class EnergySimulator implements ControllerSimulator {
 			
 			return OpenWebNetConstant.ACK;
 
-		} catch (ParseException e) {
-			System.out.println("Command not supported [" + command + "]");
+		} catch (ParseException | UnsupportedOperationException e) {
+			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		} catch (UnknownDeviceException e) {
-			System.out.println(e.getMessage());
-			return OpenWebNetConstant.NACK;
-		} catch (UnsupportedOperationException e) {
-			System.out.println("Command not supported [" + command + "]");
+			log.finest(Log.Session.SERVER, e.getMessage());
 			return OpenWebNetConstant.NACK;
 		} catch (MissingResourceException e) {
-			System.out.println("Device doesn't exist [" + command + "]");
+			log.finest(Log.Session.SERVER, "Device doesn't exist [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		}
 	}
@@ -138,7 +138,7 @@ public class EnergySimulator implements ControllerSimulator {
 					result.add(status);
 				}
 			} catch (UnknownDeviceException e) {
-				System.out.println(e.getMessage());
+				log.finest(Log.Session.SERVER, e.getMessage());
 				result.add(OpenWebNetConstant.NACK);
 				return result;
 			}
@@ -146,7 +146,7 @@ public class EnergySimulator implements ControllerSimulator {
 
 			result.add(OpenWebNetConstant.ACK);
 		} catch (ParseException e) {
-			System.out.println("Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
+			log.finest(Log.Session.SERVER, "Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
 			result.add(OpenWebNetConstant.NACK);
 		}
 		return result;

@@ -7,7 +7,7 @@
 	<groupId>com.domosnap.simulationServer</groupId>
 	<artifactId>LegrandSimulationGatewayProject</artifactId>
 	<name>DomoSnap Legrand Simulation Gateway</name>
-	<version>0.0.4</version>
+	<version>0.0.5</version>
 	<packaging>pom</packaging>
 
 	<modules>
@@ -24,8 +24,9 @@
 	<properties>
 		<licence.plugin.version>1.7</licence.plugin.version>
 		<file.encoding>UTF-8</file.encoding>
-		<engine.version>0.1.20-SNAPSHOT</engine.version>
-		<apache.felix.framework>6.0.3</apache.felix.framework>
+		<engine.version>0.2.10</engine.version>
+		<apache.felix.framework>7.0.5</apache.felix.framework>
+		<maven.bundle.plugin.version>5.1.9</maven.bundle.plugin.version>
 	</properties>
 
 	<dependencyManagement>
@@ -34,6 +35,15 @@
 	</dependencyManagement>
 
 	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.apache.felix</groupId>
+					<artifactId>maven-bundle-plugin</artifactId>
+					<version>${maven.bundle.plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

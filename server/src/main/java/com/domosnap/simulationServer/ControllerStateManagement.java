@@ -4,7 +4,7 @@ package com.domosnap.simulationServer;
  * #%L
  * DomoSnap Legrand Simulation Gateway Server
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -29,17 +29,17 @@ import java.util.List;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.Log.Session;
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 
 public class ControllerStateManagement {
 	
-	private static Hashtable<String, ControllerSimulator> controllerCommandList = new Hashtable<String, ControllerSimulator>();
-	private static Log log = new Log(ControllerStateManagement.class.getSimpleName());
+	private final static Hashtable<String, ControllerSimulator> controllerCommandList = new Hashtable<>();
+	private final static Log log = new Log(ControllerStateManagement.class.getSimpleName());
 	
-	private static List<MonitorSession> monitorList = new ArrayList<MonitorSession>();
+	private final static List<MonitorSession> monitorList = new ArrayList<>();
 	
 	/**
 	 * Register a new ControllerCommand. Call by a module (for example light module) to register it to the server.
@@ -92,7 +92,7 @@ public class ControllerStateManagement {
 				if (cc != null) {
 					result = cc.execute(command);
 				} else {
-					System.out.println("Command not supported [" + command + "]");
+					log.finest(Session.SERVER, "Command not supported [" + command + "]");
 					result = OpenWebNetConstant.NACK;
 				}
 	
@@ -102,7 +102,7 @@ public class ControllerStateManagement {
 						// So, here we clone the monitor list since in monitor(command) method, if monitor session has been closed,
 						// it is removed from the monitorList => cause a concurrent modification not prevented by the lock because we
 						// are in the same thread...
-						List<MonitorSession> monitorList2 = new ArrayList<MonitorSession>(monitorList);
+						List<MonitorSession> monitorList2 = new ArrayList<>(monitorList);
 						for (MonitorSession monitor : monitorList2) {
 							monitor.monitor(command);
 						}
@@ -111,7 +111,7 @@ public class ControllerStateManagement {
 			}
 			return result;
 		} catch (ParseException e) {
-			log.finest(Session.Server, "Error during parsing command [" + command + "]");
+			log.finest(Session.SERVER, "Error during parsing command [" + command + "]");
 			e.printStackTrace();
 			return null;
 		}
@@ -139,7 +139,7 @@ public class ControllerStateManagement {
 							// So, here we clone the monitor list since in monitor(command) method, if monitor session has been closed,
 							// it is removed from the monitorList => cause a concurrent modification not prevented by the lock because we
 							// are in the same thread...
-							List<MonitorSession> monitorList2 = new ArrayList<MonitorSession>(monitorList);
+							List<MonitorSession> monitorList2 = new ArrayList<>(monitorList);
 							for (MonitorSession monitor : monitorList2) {
 								for (String c : result) {
 									if (!OpenWebNetConstant.NACK.equalsIgnoreCase(c)) {
@@ -151,15 +151,15 @@ public class ControllerStateManagement {
 					}
 					return result;
 				} else {
-					log.info(Session.Server, "Error during parsing command [" + command + "]");
-					return new ArrayList<String>();
+					log.info(Session.SERVER, "Error during parsing command [" + command + "]");
+					return new ArrayList<>();
 				}
 				
 			}
 		} catch (ParseException e) {
-			log.finest(Session.Server, "Error during parsing command [" + command + "]");
+			log.finest(Session.SERVER, "Error during parsing command [" + command + "]");
 			e.printStackTrace();
-			List<String> result = new ArrayList<String>();
+			List<String> result = new ArrayList<>();
 			result.add(OpenWebNetConstant.NACK);
 			return result;
 		}

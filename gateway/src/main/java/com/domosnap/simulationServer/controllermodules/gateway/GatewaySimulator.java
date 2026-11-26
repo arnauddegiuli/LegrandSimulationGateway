@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.gateway;
  * #%L
  * DomoSnap Legrand Simulation Gateway GatewayModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -34,25 +34,21 @@ import java.util.Enumeration;
 import java.util.Hashtable;
 import java.util.List;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.GatewayStatusConverter;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.DateTime;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.DistributionVersion;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.FirmwareVersion;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.IpAddress;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.MacAddress;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.Model;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.Time;
+import com.domosnap.engine.Log;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.gateway.GatewayStatusConverter;
+import com.domosnap.engine.adapter.openwebnet.conversion.gateway.dimension.*;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 
 public class GatewaySimulator implements ControllerSimulator {
 
-	private static final String GATEWAY_ADDRESS = "1";
-	private static Hashtable<String, List<DimensionValue>> dimensionCache = new Hashtable<String, List<DimensionValue>>(); // where-dimension, dimensionList
-	
+	private final static String GATEWAY_ADDRESS = "1";
+	private final static Hashtable<String, List<DimensionValue>> dimensionCache = new Hashtable<>(); // where-dimension, dimensionList
+	private final Log log = new Log(GatewaySimulator.class.getSimpleName());
+
 	@Override
 	public String execute(String command) {
 		try {
@@ -193,7 +189,7 @@ public class GatewaySimulator implements ControllerSimulator {
 				t.setTime(new Date());
 				dimensionList = t.getValueList();
 			} else if (GatewayStatusConverter.GatewayDimension.DATE.getCode().equals(dimensionStr)) {
-				com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.Date d = new com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.Date();
+				com.domosnap.engine.adapter.openwebnet.conversion.gateway.dimension.Date d = new com.domosnap.engine.adapter.openwebnet.conversion.gateway.dimension.Date();
 				d.setDate(new Date());
 				dimensionList = d.getValueList();
 			} else if (GatewayStatusConverter.GatewayDimension.DATETIME.getCode().equals(

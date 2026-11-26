@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules;
  * #%L
  * DomoSnap Legrand Simulation Gateway Interfaces
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -23,16 +23,16 @@ package com.domosnap.simulationServer.controllermodules;
  * #L%
  */
 
-import com.domosnap.engine.controller.Controller;
+import com.domosnap.engine.device.Device;
 
 public class UnknownDeviceException extends Exception {
 
 	private static final long serialVersionUID = 1L;
-	private Class<? extends Controller> who;
-	private String where;
-	private String what;
+	private final Class<? extends Device> who;
+	private final String where;
+	private final String what;
 	
-	public UnknownDeviceException(Class<? extends Controller> who, String where, String what) {
+	public UnknownDeviceException(Class<? extends Device> who, String where, String what) {
 		this.where = where;
 		this.what = what;
 		this.who = who;

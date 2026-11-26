@@ -3,7 +3,7 @@ package com.domosnap.simulationServer.controllermodules.heating;
  * #%L
  * DomoSnap Legrand Simulation Gateway HeatingModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -28,13 +28,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.MissingResourceException;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.WhereType;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.heating.HeatingZoneConverter;
-import com.domosnap.engine.controller.heating.HeatingZone;
+import com.domosnap.engine.Log;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.WhereType;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.heating.HeatingZoneConverter;
+import com.domosnap.engine.device.heating.HeatingZone;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 import com.domosnap.simulationServer.controllermodules.DimensionManager;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
@@ -47,6 +48,7 @@ public class HeatingSimulator implements ControllerSimulator {
 	
 	private static StatusManager statusList;
 	private static DimensionManager dimensionListManager;
+	private final Log log = new Log(HeatingSimulator.class.getSimpleName());
 
 	public HeatingSimulator(StatusManager statusList, DimensionManager sm) {
 		HeatingSimulator.statusList = statusList;
@@ -70,7 +72,7 @@ public class HeatingSimulator implements ControllerSimulator {
 							updateController(""+i, parser);
 						}
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else if (WhereType.GROUP == parser.getWhereType()) {
@@ -83,7 +85,7 @@ public class HeatingSimulator implements ControllerSimulator {
 					try {
 						updateController(environment + i, parser);
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else */{
@@ -93,17 +95,14 @@ public class HeatingSimulator implements ControllerSimulator {
 			
 			return OpenWebNetConstant.ACK;
 
-		} catch (ParseException e) {
-			System.out.println("Command not supported [" + command + "]");
+		} catch (ParseException | UnsupportedOperationException e) {
+			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		} catch (UnknownDeviceException e) {
-			System.out.println(e.getMessage());
-			return OpenWebNetConstant.NACK;
-		} catch (UnsupportedOperationException e) {
-			System.out.println("Command not supported [" + command + "]");
+			log.finest(Log.Session.SERVER, e.getMessage());
 			return OpenWebNetConstant.NACK;
 		} catch (MissingResourceException e) {
-			System.out.println("Device doesn't exist [" + command + "]");
+			log.finest(Log.Session.SERVER, "Device doesn't exist [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		}
 	}
@@ -148,7 +147,7 @@ public class HeatingSimulator implements ControllerSimulator {
 
 	@Override
 	public List<String> status(String command) {
-		List<String> result = new ArrayList<String>();
+		List<String> result = new ArrayList<>();
 		try {
 			CommandParser parser = CommandParser.parse(command);
 			
@@ -162,7 +161,7 @@ public class HeatingSimulator implements ControllerSimulator {
 								result.add(status);
 							}
 						} catch (UnknownDeviceException e) {
-							System.out.println(e.getMessage());
+							log.finest(Log.Session.SERVER, e.getMessage());
 						}
 					}
 				}
@@ -179,7 +178,7 @@ public class HeatingSimulator implements ControllerSimulator {
 							result.add(status);
 						}
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else */ {
@@ -191,7 +190,7 @@ public class HeatingSimulator implements ControllerSimulator {
 						result.add(status);
 					}
 				} catch (UnknownDeviceException e) {
-					System.out.println(e.getMessage());
+					log.finest(Log.Session.SERVER, e.getMessage());
 					result.add(OpenWebNetConstant.NACK);
 					return result;
 				}
@@ -200,7 +199,7 @@ public class HeatingSimulator implements ControllerSimulator {
 
 			result.add(OpenWebNetConstant.ACK);
 		} catch (ParseException e) {
-			System.out.println("Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
+			log.finest(Log.Session.SERVER, "Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
 			result.add(OpenWebNetConstant.NACK);
 		}
 		return result;

@@ -6,7 +6,7 @@ import java.io.IOException;
  * #%L
  * DomoSnap Legrand Simulation Gateway Server
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -25,13 +25,15 @@ import java.io.IOException;
  * #L%
  */
 
+import com.domosnap.engine.Log;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
 public class HomeSnapServerActivator implements BundleActivator {
 
 	private Server server;
-	
+	private final Log log = new Log(HomeSnapServerActivator.class.getSimpleName());
+
 	@Override
 	public void start(BundleContext arg0) throws Exception {
 		new Thread(new Handler()).start();
@@ -50,7 +52,7 @@ public class HomeSnapServerActivator implements BundleActivator {
 				server = new Server();
 				server.start();
 			} catch (IOException e) {
-				System.out.println("Error during Server creation : "
+				log.finest(Log.Session.SERVER, "Error during Server creation : "
 						+ e.getMessage());
 			}
 		}

@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.automation;
  * #%L
  * DomoSnap Legrand Simulation Gateway AutomationModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -28,12 +28,13 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.WhereType;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.shutter.ShutterStatusConverter;
-import com.domosnap.engine.controller.shutter.Shutter;
+import com.domosnap.engine.Log;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.WhereType;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.shutter.ShutterStatusConverter;
+import com.domosnap.engine.device.shutter.Shutter;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
 import com.domosnap.simulationServer.controllermodules.UnknownDeviceException;
@@ -41,6 +42,7 @@ import com.domosnap.simulationServer.controllermodules.UnknownDeviceException;
 public class AutomationSimulator implements ControllerSimulator {
 	
 	private static StatusManager statusList;
+	private final Log log = new Log(AutomationSimulator.class.getSimpleName());
 
 	public AutomationSimulator(StatusManager sm) {
 		statusList = sm;
@@ -77,14 +79,11 @@ public class AutomationSimulator implements ControllerSimulator {
 			
 			return OpenWebNetConstant.ACK;
 
-		} catch (ParseException e) {
-			System.out.println("Command not supported [" + command + "]");
-			return OpenWebNetConstant.NACK;
-		} catch (UnsupportedOperationException e) {
-			System.out.println("Command not supported [" + command + "]");
+		} catch (ParseException | UnsupportedOperationException e) {
+			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		} catch (UnknownDeviceException e) {
-			System.out.println(e.getMessage());
+			log.finest(Log.Session.SERVER, e.getMessage());
 			return OpenWebNetConstant.NACK;
 		}
 	}
@@ -107,7 +106,7 @@ public class AutomationSimulator implements ControllerSimulator {
 	
 	@Override
 	public List<String> status(String command) {
-		List<String> result = new ArrayList<String>();
+		List<String> result = new ArrayList<>();
 		try {
 			CommandParser parser = CommandParser.parse(command);
 			String where = parser.getWhere();
@@ -123,7 +122,7 @@ public class AutomationSimulator implements ControllerSimulator {
 								result.add(status);
 							}
 						} catch (UnknownDeviceException e) {
-							System.out.println(e.getMessage());
+							log.finest(Log.Session.SERVER, e.getMessage());
 						}
 					}
 				}
@@ -140,7 +139,7 @@ public class AutomationSimulator implements ControllerSimulator {
 							result.add(status);
 						}
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else {
@@ -152,7 +151,7 @@ public class AutomationSimulator implements ControllerSimulator {
 						result.add(status);
 					}
 				} catch (UnknownDeviceException e) {
-					System.out.println(e.getMessage());
+					log.finest(Log.Session.SERVER, e.getMessage());
 					result.add(OpenWebNetConstant.NACK);
 					return result;
 				}
@@ -160,7 +159,7 @@ public class AutomationSimulator implements ControllerSimulator {
 
 			result.add(OpenWebNetConstant.ACK);
 		} catch (ParseException e) {
-			System.out.println("Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
+			log.finest(Log.Session.SERVER, "Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
 			result.add(OpenWebNetConstant.NACK);
 		}
 		return result;

@@ -10,7 +10,7 @@
 	<parent>
 		<groupId>com.domosnap.simulationServer</groupId>
 		<artifactId>LegrandSimulationGatewayProject</artifactId>
-		<version>0.0.4</version>
+		<version>0.0.5</version>
 	</parent>
 
 
@@ -20,7 +20,6 @@
 			<plugin>
 				<groupId>org.apache.felix</groupId>
 				<artifactId>maven-bundle-plugin</artifactId>
-				<version>2.4.0</version>
 				<extensions>true</extensions>
 				<configuration>
 					<instructions>
@@ -30,13 +29,7 @@
 						<Bundle-Vendor>ADG Software</Bundle-Vendor>
 						<Bundle-Version>${project.version}</Bundle-Version>
 						<Bundle-Activator>com.domosnap.simulationServer.controllermodules.automation.AutomationModuleActivator</Bundle-Activator>
-						<Import-Package> com.domosnap.engine,
-							 com.domosnap.engine.adapter.impl.openwebnet,
-							 com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser,
-							 com.domosnap.simulationServer,
-							 com.domosnap.simulationServer.controllermodules,
-							 org.osgi.framework
-						</Import-Package>
+						<Import-Package>*</Import-Package>
 						<Export-Package> com.domosnap.simulationServer.controllermodules.automation</Export-Package>
 						<Require-Bundle>com.domosnap.engine</Require-Bundle>
 					</instructions>
@@ -120,6 +113,7 @@
 			<groupId>org.apache.felix</groupId>
 			<artifactId>org.apache.felix.framework</artifactId>
 			<version>${apache.felix.framework}</version>
+			<scope>provided</scope>
 		</dependency>
 	</dependencies>
 </project>

@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.gateway;
  * #%L
  * DomoSnap Legrand Simulation Gateway GatewayModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -29,11 +29,11 @@ import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.List;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.GatewayStatusConverter;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.gateway.dimension.Date;
-import com.domosnap.engine.controller.what.impl.DateState;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.gateway.GatewayStatusConverter;
+import com.domosnap.engine.adapter.openwebnet.conversion.gateway.dimension.Date;
+import com.domosnap.engine.device.what.impl.DateState;
 import com.domosnap.simulationServer.ControllerStateManagement;
 
 public class GatewayCommand {
@@ -58,7 +58,7 @@ public class GatewayCommand {
 				MessageFormat.format(
 						OpenWebNetConstant.DIMENSION_COMMAND,
 						new Object[] {
-								GatewayStatusConverter.OPEN_WEB_WHO, 
+								GatewayStatusConverter.OPEN_WEB_WHO,
 								"", 
 								GatewayStatusConverter.GatewayDimension.DATE.getCode(), 
 								formatDimension(d.getValueList())
@@ -69,7 +69,6 @@ public class GatewayCommand {
 	
 	/**
 	 * Change the date and time of the gateway
-	 * @param address
 	 * @param sec
 	 * @param min
 	 * @param hour

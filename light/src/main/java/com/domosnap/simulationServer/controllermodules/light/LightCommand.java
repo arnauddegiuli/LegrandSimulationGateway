@@ -7,7 +7,7 @@ import java.io.FileNotFoundException;
  * #%L
  * DomoSnap Legrand Simulation Gateway LightModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -29,8 +29,8 @@ import java.io.FileNotFoundException;
 
 import java.text.MessageFormat;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.light.LightStatusConverter;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.light.LightStatusConverter;
 import com.domosnap.simulationServer.ControllerStateManagement;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
 

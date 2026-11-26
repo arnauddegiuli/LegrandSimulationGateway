@@ -4,7 +4,7 @@ package com.domosnap.simulationServer;
  * #%L
  * DomoSnap Legrand Simulation Gateway Server
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -32,14 +32,14 @@ import java.util.List;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.Log.Session;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.OpenWebNetCommand;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.OpenWebNetCommand;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
 
 public class CommandSession {
 	private Socket client; // liaison avec client
-	private BufferedReader depuisClient; // réception de requête
-	private PrintWriter versClient; // envoi des réponses
-	private Log log = new Log(CommandSession.class.getSimpleName());
+	private final BufferedReader depuisClient; // réception de requête
+	private final PrintWriter versClient; // envoi des réponses
+	private final Log log = new Log(CommandSession.class.getSimpleName());
 
 	public CommandSession(Socket client, BufferedReader depuisClient, PrintWriter versClient) {
 		this.client = client;
@@ -50,7 +50,7 @@ public class CommandSession {
 	private void write(String msg) {
 		versClient.print(msg);
 		versClient.flush();
-		log.fine(Session.Server, "Send to COMMAND client: " + msg);
+		log.fine(Session.SERVER, "Send to COMMAND client: " + msg);
 	}
 
 	private String read(){
@@ -66,7 +66,7 @@ public class CommandSession {
 				if(client != null && !client.isInputShutdown()) {
 					ci = depuisClient.read();
 					if (ci == -1) {
-						log.finest(Session.Server, "End of read from command client socket.");
+						log.finest(Session.SERVER, "End of read from command client socket.");
 						client = null;
 						break;
 					} else { 
@@ -86,14 +86,14 @@ public class CommandSession {
 				}
 			} while(true); 
 		} catch(IOException e) {
-			log.severe(Session.Server, "Socket not available");
+			log.severe(Session.SERVER, "Socket not available");
 		}
 
-		if (exit == true){
+		if (exit){
 			responseString = new String(respond,0,indice+1);
 		}
 
-		log.fine(Session.Server, "Read from COMMAND client: " + responseString);
+		log.fine(Session.SERVER, "Read from COMMAND client: " + responseString);
 
 		return responseString;
 	}
@@ -118,7 +118,7 @@ public class CommandSession {
 						}
 					}	
 				} catch (ParseException e) {
-					log.finest(Session.Server, "Error during parsing command [" + lue + "]: command is not supported or wrong...");
+					log.finest(Session.SERVER, "Error during parsing command [" + lue + "]: command is not supported or wrong...");
 					e.printStackTrace();
 				}
 				
@@ -129,12 +129,12 @@ public class CommandSession {
 
 	public void stop() {
 		try {
-			log.fine(Session.Server, "End Command Session.");
+			log.fine(Session.SERVER, "End Command Session.");
 			if (client != null) {
 				client.close();
 			}
 		} catch (IOException e) {
-			log.severe(Session.Server, "Exception à la fermeture d'une connexion : "
+			log.severe(Session.SERVER, "Exception à la fermeture d'une connexion : "
 					+ e.getMessage());
 		}
 	}

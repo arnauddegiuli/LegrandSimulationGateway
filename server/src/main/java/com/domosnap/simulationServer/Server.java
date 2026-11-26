@@ -4,7 +4,7 @@ package com.domosnap.simulationServer;
  * #%L
  * DomoSnap Legrand Simulation Gateway Server
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -35,13 +35,13 @@ import java.util.concurrent.Executors;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.Log.Session;
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
 
 public class Server {
 
-	Log log = new Log(Server.class.getSimpleName());
+	private final static Log log = new Log(Server.class.getSimpleName());
 	private int port = 1234;
-	private Integer password = 12345;
+	private final Integer password = 12345;
 	private static final int nonce = 603356072;
 	private final int poolSize = 50;
 
@@ -49,10 +49,10 @@ public class Server {
 	private final ExecutorService pool;
 
 	public Server() throws IOException {
-		log.debug = true;
-		log.error = true;
-		log.info = true;
-		log.finest = true;
+		log.debugLevel = true;
+		log.errorLevel = true;
+		log.infolevel = true;
+		log.finestLevel = true;
 		serverSocket = new ServerSocket(port);
 		pool = Executors.newFixedThreadPool(poolSize);
 	}
@@ -63,12 +63,12 @@ public class Server {
 
 	public void start() {
 		try {
-			System.out.println("Waiting connection for Monitor/Command on port [" + port + "]...");
+			log.finest(Log.Session.SERVER, "Waiting connection for Monitor/Command on port [" + port + "]...");
 			for (;;) {
 				pool.execute(new Handler(serverSocket.accept()));
 			}
 		} catch (IOException e) {
-			System.out.println("Error during Socket creation : "
+			log.finest(Log.Session.SERVER, "Error during Socket creation : "
 					+ e.getMessage());
 			System.exit(1);
 			pool.shutdown();
@@ -89,7 +89,7 @@ public class Server {
 
 			s.start();
 		} catch (IOException e) {
-			System.out.println("Error during Server creation : "
+			log.finest(Session.SERVER, "Error during Server creation : "
 					+ e.getMessage());
 			System.exit(1);
 		}
@@ -117,21 +117,21 @@ public class Server {
 				versClient = new PrintWriter(new OutputStreamWriter(
 						socket.getOutputStream()), true);
 				// Welcome ack
-				write(Session.Server, OpenWebNetConstant.ACK, versClient);
+				write(Session.SERVER, OpenWebNetConstant.ACK, versClient);
 				String sessionType = read(socket, depuisClient);
 				if (OpenWebNetConstant.MONITOR_SESSION.equalsIgnoreCase(sessionType)) {
 					if (password != null) {
-						write(Session.Monitor, "*#" + nonce + "##", versClient);
+						write(Session.MONITOR, "*#" + nonce + "##", versClient);
 						String result = read(socket, depuisClient);
 						if (!"*#25280520##".equals(result)) {
-							log.fine(Session.Server, "Password error..."); 
-							write(Session.Monitor, OpenWebNetConstant.NACK, versClient);
+							log.fine(Session.SERVER, "Password error...");
+							write(Session.MONITOR, OpenWebNetConstant.NACK, versClient);
 							return;
 						}
 					}
 					
-					log.fine(Session.Server, "Start Monitor Session..."); 
-					write(Session.Monitor, OpenWebNetConstant.ACK, versClient);
+					log.fine(Session.SERVER, "Start Monitor Session...");
+					write(Session.MONITOR, OpenWebNetConstant.ACK, versClient);
 					ControllerStateManagement.registerMonitorSession(
 							new MonitorSession(socket, versClient)
 					);
@@ -139,21 +139,21 @@ public class Server {
 				} else if (OpenWebNetConstant.COMMAND_SESSION
 						.equalsIgnoreCase(sessionType)) {
 					if (password != null) {
-						write(Session.Command, "*#" + nonce + "##", versClient);
+						write(Session.COMMAND, "*#" + nonce + "##", versClient);
 						String result = read(socket, depuisClient);
 						if (!"*#25280520##".equals(result)) {
-							log.fine(Session.Server, "Password error..."); 
-							write(Session.Command, OpenWebNetConstant.NACK, versClient);
+							log.fine(Session.SERVER, "Password error...");
+							write(Session.COMMAND, OpenWebNetConstant.NACK, versClient);
 							return;
 						}
 					}
-					log.fine(Session.Server, "Start Command Session...");
-					write(Session.Command, OpenWebNetConstant.ACK, versClient);
+					log.fine(Session.SERVER, "Start Command Session...");
+					write(Session.COMMAND, OpenWebNetConstant.ACK, versClient);
 					new CommandSession(socket, depuisClient,
 							versClient).run();
 
 				} else {
-					write(Session.Server, OpenWebNetConstant.NACK, versClient);
+					write(Session.SERVER, OpenWebNetConstant.NACK, versClient);
 				}
 			} catch (IOException e) {
 				try {
@@ -166,7 +166,7 @@ public class Server {
     	private void write(Session session, String msg, PrintWriter versClient) {
     		versClient.print(msg);
     		versClient.flush();
-    		log.fine(Session.Server, "Send to " + session.name().toUpperCase() + " client: " + msg);
+    		log.fine(Session.SERVER, "Send to " + session.name().toUpperCase() + " client: " + msg);
     	}
 
     	private String read(Socket client, BufferedReader depuisClient) {
@@ -200,14 +200,14 @@ public class Server {
     				}
     			} while (true);
     		} catch (IOException e) {
-    			System.out.println("Socket not available");
+				log.finest(Session.SERVER, "Socket not available");
     		}
 
-    		if (exit == true) {
+    		if (exit) {
     			responseString = new String(respond, 0, indice + 1);
     		}
 
-    		log.fine(Session.Server, "FROM SERVER CLIENT: " + responseString);
+    		log.fine(Session.SERVER, "FROM SERVER CLIENT: " + responseString);
 
     		return responseString;
     	}

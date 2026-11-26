@@ -39,7 +39,7 @@
 			<outputDirectory>/lib</outputDirectory> <includes> <include>jdbc-perf-logger-agent-*.jar</include> 
 			</includes> </fileSet> -->
 		<fileSet>
-			<directory>felix-framework-6.0.3</directory>
+			<directory>felix-framework-7.0.5</directory>
 			<outputDirectory>./</outputDirectory>
 			<includes>
 				<include>**/*</include>

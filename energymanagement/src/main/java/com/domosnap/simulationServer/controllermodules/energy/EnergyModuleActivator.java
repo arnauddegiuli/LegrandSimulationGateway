@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.energy;
  * #%L
  * DomoSnap Legrand Simulation Gateway Energy Management Module
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 

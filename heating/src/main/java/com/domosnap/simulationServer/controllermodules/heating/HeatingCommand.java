@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.heating;
  * #%L
  * DomoSnap Legrand Simulation Gateway HeatingModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -27,12 +27,11 @@ package com.domosnap.simulationServer.controllermodules.heating;
 import java.text.MessageFormat;
 import java.util.List;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.heating.HeatingZoneConverter;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.heating.HeatingZoneConverter.HeatingZoneDimension;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.heating.dimension.DesiredTemperature;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.heating.dimension.MeasureTemperature;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.heating.HeatingZoneConverter;
+import com.domosnap.engine.adapter.openwebnet.conversion.heating.dimension.DesiredTemperature;
+import com.domosnap.engine.adapter.openwebnet.conversion.heating.dimension.MeasureTemperature;
 import com.domosnap.simulationServer.ControllerStateManagement;
 
 public class HeatingCommand {
@@ -43,29 +42,23 @@ public class HeatingCommand {
 
 	/**
 	 * Change the temperature of the heating system
-	 * @param day
-	 * @param month
-	 * @param year
 	 * @return
 	 */
 	public String desiredTemperature(double temperature, String address) {
 		DesiredTemperature dt = new DesiredTemperature();
 		dt.setDesiredTemperature(temperature);
 		dt.setMode(1);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
+		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
 	}
 	
 	/**
 	 * Simulate the current temperature of a zone
-	 * @param day
-	 * @param month
-	 * @param year
 	 * @return
 	 */
 	public String currentTemperature(double temperature, String address) {
 		MeasureTemperature dt = new MeasureTemperature();
 		dt.setMeasuredTemperature(temperature);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
+		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_COMMAND, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
 	}
 	
 	private String formatDimension(List<DimensionValue> valueList) {

@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules;
  * #%L
  * DomoSnap Legrand Simulation Gateway Interfaces
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -23,7 +23,6 @@ package com.domosnap.simulationServer.controllermodules;
  * #L%
  */
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -37,12 +36,12 @@ import java.util.StringTokenizer;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.Log.Session;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.dimension.DimensionValue;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
 
 public class DimensionManager implements Map<String,List<DimensionValue>> {
 
-	private Hashtable<String, List<DimensionValue>> statusList = new Hashtable<String, List<DimensionValue>>(); // where-dimension, what
-	private Log log = new Log(DimensionManager.class.getName());
+	private final Hashtable<String, List<DimensionValue>> statusList = new Hashtable<>(); // where-dimension, what
+	private final Log log = new Log(DimensionManager.class.getName());
 	
 	
 	public DimensionManager(InputStream is) {
@@ -54,7 +53,7 @@ public class DimensionManager implements Map<String,List<DimensionValue>> {
 		try {
 			p.load(f);
 			for (String key : p.stringPropertyNames()) {
-				List<DimensionValue> list = new ArrayList<DimensionValue>();
+				List<DimensionValue> list = new ArrayList<>();
 				
 				for (StringTokenizer st = new StringTokenizer(p.getProperty(key), "*"); st.hasMoreElements(); ) {
 					String value = st.nextToken();
@@ -75,10 +74,8 @@ public class DimensionManager implements Map<String,List<DimensionValue>> {
 				}
 				statusList.put(key, list);
 			} 			
-		} catch (FileNotFoundException e) {
-			log.severe(Session.Server, e.getMessage());
 		} catch (IOException e) {
-			log.severe(Session.Server, e.getMessage());
+			log.severe(Session.SERVER, e.getMessage());
 		}
 	}
 

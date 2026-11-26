@@ -4,7 +4,7 @@ package com.domosnap.simulationServer.controllermodules.light;
  * #%L
  * DomoSnap Legrand Simulation Gateway LightModule
  * %%
- * Copyright (C) 2011 - 2021 A. de Giuli
+ * Copyright (C) 2011 - 2026 A. de Giuli
  * %%
  * This file is part of MyDomo done by A. de Giuli (arnaud.degiuli(at)free.fr).
  * 
@@ -29,12 +29,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.MissingResourceException;
 
-import com.domosnap.engine.adapter.impl.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.WhereType;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.CommandParser;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.core.parser.ParseException;
-import com.domosnap.engine.adapter.impl.openwebnet.conversion.light.LightStatusConverter;
-import com.domosnap.engine.controller.light.Light;
+import com.domosnap.engine.Log;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.WhereType;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.light.LightStatusConverter;
+import com.domosnap.engine.device.light.Light;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
 import com.domosnap.simulationServer.controllermodules.UnknownDeviceException;
@@ -42,6 +43,7 @@ import com.domosnap.simulationServer.controllermodules.UnknownDeviceException;
 public class LightSimulator implements ControllerSimulator {
 	
 	private static StatusManager statusList;
+	private final Log log = new Log(LightSimulator.class.getSimpleName());
 
 	public LightSimulator(StatusManager sm) {
 		statusList = sm;
@@ -64,7 +66,7 @@ public class LightSimulator implements ControllerSimulator {
 							updateController(""+i, parser.getWhat());
 						}
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else if (WhereType.GROUP == parser.getWhereType()) {
@@ -77,7 +79,7 @@ public class LightSimulator implements ControllerSimulator {
 					try {
 						updateController(environment + i, parser.getWhat());
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else {
@@ -85,21 +87,18 @@ public class LightSimulator implements ControllerSimulator {
 					// Command direct on a controller
 					updateController(parser.getWhere(), parser.getWhat());
 				} catch (UnknownDeviceException e) {
-					System.out.println(e.getMessage());
+					log.finest(Log.Session.SERVER, e.getMessage());
 					return OpenWebNetConstant.NACK;
 				}
 			}
 			
 			return OpenWebNetConstant.ACK;
 
-		} catch (ParseException e) {
-			System.out.println("Command not supported [" + command + "]");
-			return OpenWebNetConstant.NACK;
-		} catch (UnsupportedOperationException e) {
-			System.out.println("Command not supported [" + command + "]");
+		} catch (ParseException | UnsupportedOperationException e) {
+			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		} catch (MissingResourceException e) {
-			System.out.println("Device doesn't exist [" + command + "]");
+			log.finest(Log.Session.SERVER, "Device doesn't exist [" + command + "]");
 			return OpenWebNetConstant.NACK;
 		}
 	}
@@ -121,7 +120,7 @@ public class LightSimulator implements ControllerSimulator {
 	
 	@Override
 	public List<String> status(String command) {
-		List<String> result = new ArrayList<String>();
+		List<String> result = new ArrayList<>();
 		try {
 			CommandParser parser = CommandParser.parse(command);
 			String where = parser.getWhere();
@@ -137,7 +136,7 @@ public class LightSimulator implements ControllerSimulator {
 								result.add(status);
 							}
 						} catch (UnknownDeviceException e) {
-							System.out.println(e.getMessage());
+							log.finest(Log.Session.SERVER, e.getMessage());
 						}
 
 					}
@@ -155,7 +154,7 @@ public class LightSimulator implements ControllerSimulator {
 							result.add(status);
 						}
 					} catch (UnknownDeviceException e) {
-						System.out.println(e.getMessage());
+						log.finest(Log.Session.SERVER, e.getMessage());
 					}
 				}
 			} else {
@@ -167,7 +166,7 @@ public class LightSimulator implements ControllerSimulator {
 						result.add(status);
 					}
 				} catch (UnknownDeviceException e) {
-					System.out.println(e.getMessage());
+					log.finest(Log.Session.SERVER, e.getMessage());
 					result.add(OpenWebNetConstant.NACK);
 					return result;
 				}
@@ -176,7 +175,7 @@ public class LightSimulator implements ControllerSimulator {
 
 			result.add(OpenWebNetConstant.ACK);
 		} catch (ParseException e) {
-			System.out.println("Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
+			log.finest(Log.Session.SERVER, "Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
 			result.add(OpenWebNetConstant.NACK);
 		}
 		return result;
