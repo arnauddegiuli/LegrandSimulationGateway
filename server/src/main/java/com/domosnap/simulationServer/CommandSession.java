@@ -28,6 +28,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.List;
 
 import com.domosnap.engine.Log;
@@ -38,14 +39,14 @@ import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseExcept
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.TokenMgrError;
 
 public class CommandSession {
-	private Socket client; // liaison avec client
-	private final BufferedReader depuisClient; // réception de requête
+	private final Socket client; // liaison avec client
+	private final FrameReader depuisClient; // réception de requête
 	private final PrintWriter versClient; // envoi des réponses
 	private final Log log = new Log(CommandSession.class.getSimpleName());
 
 	public CommandSession(Socket client, BufferedReader depuisClient, PrintWriter versClient) {
 		this.client = client;
-		this.depuisClient = depuisClient;
+		this.depuisClient = new FrameReader(depuisClient);
 		this.versClient = versClient;
 	}
 
@@ -55,49 +56,34 @@ public class CommandSession {
 		log.fine(Session.SERVER, "Send to COMMAND client: " + msg);
 	}
 
-	private String read(){
-		int indice = 0;
-		boolean exit = false;
-		char respond[] = new char[1024];
-		char c = ' ';
-		int ci = 0;
-		String responseString = null;
-
-		try{
-			do {
-				if(client != null && !client.isInputShutdown()) {
-					ci = depuisClient.read();
-					if (ci == -1) {
-						log.finest(Session.SERVER, "End of read from command client socket.");
-						client = null;
-						break;
-					} else { 
-						c = (char) ci;
-						if (c == '#' && indice > 1 && '#' == respond[indice-1]) {
-							respond[indice] = c;
-							exit = true;
-							break;
-						} else {
-							respond[indice] = c;
-							indice = indice + 1;
-						} 
-					}
-				} else {
-					stop();
-					break;
-				}
-			} while(true); 
-		} catch(IOException e) {
+	/**
+	 * @return the next frame, {@link FrameReader#TOO_LONG}, or null when the session ends (client gone, inactivity
+	 *         timeout, read error)
+	 */
+	private String read() {
+		String frame;
+		try {
+			frame = depuisClient.read();
+			if (frame == null) {
+				log.finest(Session.SERVER, "End of read from command client socket.");
+			}
+		} catch (SocketTimeoutException e) {
+			log.fine(Session.SERVER, "No frame from the command client during " + timeout() + " ms: end of the session.");
+			frame = null;
+		} catch (IOException e) {
 			log.severe(Session.SERVER, "Socket not available");
+			frame = null;
 		}
+		log.fine(Session.SERVER, "Read from COMMAND client: " + frame);
+		return frame;
+	}
 
-		if (exit){
-			responseString = new String(respond,0,indice+1);
+	private int timeout() {
+		try {
+			return client.getSoTimeout();
+		} catch (IOException e) {
+			return 0;
 		}
-
-		log.fine(Session.SERVER, "Read from COMMAND client: " + responseString);
-
-		return responseString;
 	}
 
 	public void run() {
@@ -107,8 +93,10 @@ public class CommandSession {
 			lue = read();
 			if (lue == null) {
 				continu = false;
-			}
-			else {
+			} else if (FrameReader.TOO_LONG.equals(lue)) {
+				log.finest(Session.SERVER, "Frame longer than " + FrameReader.MAX_FRAME_LENGTH + " characters: NACK");
+				write(OpenWebNetConstant.NACK);
+			} else {
 				try {
 					OpenWebNetCommand parser = new OpenWebNetCommand(lue);
 					if (parser.isStandardCommand() || parser.isDimensionWrite()) {

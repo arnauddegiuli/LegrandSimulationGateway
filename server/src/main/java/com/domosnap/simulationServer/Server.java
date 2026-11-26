@@ -30,6 +30,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,6 +42,16 @@ public class Server {
 
 	private final static Log log = new Log(Server.class.getSimpleName());
 	public static final int DEFAULT_PORT = 1234;
+	/**
+	 * System property: time (ms) a client has to open its session (session type and password). Default 30 s.
+	 */
+	public static final String HANDSHAKE_TIMEOUT_PROPERTY = "simulator.handshakeTimeoutMs";
+	/**
+	 * System property: a command session without any frame during this time (ms) is closed, as a real gateway does.
+	 * Default 0: never closed.
+	 */
+	public static final String COMMAND_SESSION_TIMEOUT_PROPERTY = "simulator.commandSessionTimeoutMs";
+	private static final int DEFAULT_HANDSHAKE_TIMEOUT_MS = 30000;
 
 	private final int port;
 	private final Integer password = 12345;
@@ -49,6 +60,8 @@ public class Server {
 
 	private final ServerSocket serverSocket;
 	private final ExecutorService pool;
+	private final int handshakeTimeout;
+	private final int commandSessionTimeout;
 
 	public Server() throws IOException {
 		this(DEFAULT_PORT);
@@ -65,6 +78,8 @@ public class Server {
 		serverSocket = new ServerSocket(port);
 		this.port = serverSocket.getLocalPort();
 		pool = Executors.newFixedThreadPool(poolSize);
+		handshakeTimeout = Integer.getInteger(HANDSHAKE_TIMEOUT_PROPERTY, DEFAULT_HANDSHAKE_TIMEOUT_MS);
+		commandSessionTimeout = Integer.getInteger(COMMAND_SESSION_TIMEOUT_PROPERTY, 0);
 	}
 
 	public int getPort() {
@@ -132,51 +147,61 @@ public class Server {
 			PrintWriter versClient; 	 // envoi des réponses
 
 			try {
+				socket.setSoTimeout(handshakeTimeout);
 				// Read from client
 				depuisClient = new BufferedReader(new InputStreamReader(
 						socket.getInputStream()));
+				FrameReader frames = new FrameReader(depuisClient);
 				// Write to client
 				versClient = new PrintWriter(new OutputStreamWriter(
 						socket.getOutputStream()), true);
 				// Welcome ack
 				write(Session.SERVER, OpenWebNetConstant.ACK, versClient);
-				String sessionType = read(socket, depuisClient);
+				String sessionType = read(frames);
 				if (OpenWebNetConstant.MONITOR_SESSION.equalsIgnoreCase(sessionType)) {
 					if (password != null) {
 						write(Session.MONITOR, "*#" + nonce + "##", versClient);
-						String result = read(socket, depuisClient);
+						String result = read(frames);
 						if (!"*#25280520##".equals(result)) {
 							log.fine(Session.SERVER, "Password error...");
 							write(Session.MONITOR, OpenWebNetConstant.NACK, versClient);
+							socket.close();
 							return;
 						}
 					}
 					
 					log.fine(Session.SERVER, "Start Monitor Session...");
-					// Register before the ACK: the client can send a command as soon as it gets it
-					ControllerStateManagement.registerMonitorSession(
-							new MonitorSession(socket, versClient)
-					);
-					write(Session.MONITOR, OpenWebNetConstant.ACK, versClient);
+					// The client never sends anything on a monitor session
+					socket.setSoTimeout(0);
+					// Register before the ACK: the client can send a command as soon as it gets it.
+					// The ACK is the first frame sent by the session, before the queued ones.
+					MonitorSession monitor = new MonitorSession(socket, versClient);
+					ControllerStateManagement.registerMonitorSession(monitor);
+					monitor.start(OpenWebNetConstant.ACK);
+					log.fine(Session.SERVER, "Send to MONITOR client: " + OpenWebNetConstant.ACK);
 
 				} else if (OpenWebNetConstant.COMMAND_SESSION
 						.equalsIgnoreCase(sessionType)) {
 					if (password != null) {
 						write(Session.COMMAND, "*#" + nonce + "##", versClient);
-						String result = read(socket, depuisClient);
+						String result = read(frames);
 						if (!"*#25280520##".equals(result)) {
 							log.fine(Session.SERVER, "Password error...");
 							write(Session.COMMAND, OpenWebNetConstant.NACK, versClient);
+							socket.close();
 							return;
 						}
 					}
 					log.fine(Session.SERVER, "Start Command Session...");
+					socket.setSoTimeout(commandSessionTimeout);
 					write(Session.COMMAND, OpenWebNetConstant.ACK, versClient);
 					new CommandSession(socket, depuisClient,
 							versClient).run();
 
 				} else {
+					// Unknown session type, client gone or no answer in time
 					write(Session.SERVER, OpenWebNetConstant.NACK, versClient);
+					socket.close();
 				}
 			} catch (IOException e) {
 				try {
@@ -192,41 +217,20 @@ public class Server {
     		log.fine(Session.SERVER, "Send to " + session.name().toUpperCase() + " client: " + msg);
     	}
 
-    	private String read(Socket client, BufferedReader depuisClient) {
-    		int indice = 0;
-    		boolean exit = false;
-    		char respond[] = new char[1024];
-    		char c = ' ';
-    		int ci = 0;
+    	/**
+    	 * @return the next frame of the handshake, or null (client gone, timeout, frame too long)
+    	 */
+    	private String read(FrameReader frames) {
     		String responseString = null;
-
     		try {
-    			do {
-    				if (client != null && !client.isInputShutdown()) {
-    					ci = depuisClient.read();
-    					if (ci == -1) {
-    						// End of stream: the client closed the connection during the handshake
-    						break;
-    					} else {
-    						c = (char) ci;
-    						if (c == '#' && indice > 1
-    								&& '#' == respond[indice - 1]) {
-    							respond[indice] = c;
-    							exit = true;
-    							break;
-    						} else {
-    							respond[indice] = c;
-    							indice = indice + 1;
-    						}
-    					}
-    				}
-    			} while (true);
+    			responseString = frames.read();
+    			if (FrameReader.TOO_LONG.equals(responseString)) {
+    				responseString = null;
+    			}
+    		} catch (SocketTimeoutException e) {
+				log.fine(Session.SERVER, "No frame from the client during the opening of the session: closed.");
     		} catch (IOException e) {
 				log.finest(Session.SERVER, "Socket not available");
-    		}
-
-    		if (exit) {
-    			responseString = new String(respond, 0, indice + 1);
     		}
 
     		log.fine(Session.SERVER, "FROM SERVER CLIENT: " + responseString);
