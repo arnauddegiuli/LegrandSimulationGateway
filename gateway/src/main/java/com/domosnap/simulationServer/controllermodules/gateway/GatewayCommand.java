@@ -24,119 +24,67 @@ package com.domosnap.simulationServer.controllermodules.gateway;
  */
 
 
-import java.text.MessageFormat;
-import java.util.Calendar;
-import java.util.GregorianCalendar;
-import java.util.List;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
-import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
 import com.domosnap.engine.adapter.openwebnet.conversion.gateway.GatewayStatusConverter;
-import com.domosnap.engine.adapter.openwebnet.conversion.gateway.dimension.Date;
-import com.domosnap.engine.device.what.impl.DateState;
+import com.domosnap.engine.adapter.openwebnet.conversion.gateway.GatewayStatusConverter.GatewayDimension;
 import com.domosnap.simulationServer.ControllerStateManagement;
 
+/**
+ * Felix shell commands to change the clock of the simulated gateway (scope "gateway").
+ * The date and time are in the time zone of the system.
+ */
 public class GatewayCommand {
-	
+
 	// OSGi Shell Function	
 	static final String[] functions = {
 		"date", 			"datetime",
 		"time"};
-
+	
 	/**
 	 * Change the date of the gateway
-	 * @param day
-	 * @param month
+	 * @param day 1 to 31
+	 * @param month 1 to 12
 	 * @param year
-	 * @return
+	 * @return ACK or NACK
 	 */
 	public String date(int day, int month, int year) {
-		Calendar c = new GregorianCalendar(year, month, day);
-		Date d = new Date();
-		d.setStateValue(new DateState(c.getTime()));
-		return ControllerStateManagement.executeCommand(
-				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_WRITE,
-						new Object[] {
-								GatewayStatusConverter.OPEN_WEB_WHO,
-								"", 
-								GatewayStatusConverter.GatewayDimension.DATE.getCode(), 
-								formatDimension(d.getValueList())
-						}
-				)
-		);
+		ZonedDateTime d = ZonedDateTime.of(year, month, day, 0, 0, 0, 0, ZoneId.systemDefault());
+		return write(GatewayDimension.DATE, GatewaySimulator.formatDate(d));
 	}
-	
+
 	/**
 	 * Change the date and time of the gateway
 	 * @param sec
 	 * @param min
 	 * @param hour
-	 * @param day
-	 * @param month
+	 * @param day 1 to 31
+	 * @param month 1 to 12
 	 * @param year
-	 * @return
+	 * @return ACK or NACK
 	 */
 	public String datetime(int sec, int min, int hour, int day, int month, int year) {
-
-		Calendar c = new GregorianCalendar(year, month, day, hour, min, sec);
-		Date d = new Date();
-		d.setStateValue(new DateState(c.getTime()));
-
-		return ControllerStateManagement.executeCommand(
-				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_WRITE,
-						new Object[] {
-								GatewayStatusConverter.OPEN_WEB_WHO,
-								"",
-								GatewayStatusConverter.GatewayDimension.DATETIME.getCode(),
-								formatDimension(d.getValueList())
-						}
-				)
-		);
+		ZonedDateTime d = ZonedDateTime.of(year, month, day, hour, min, sec, 0, ZoneId.systemDefault());
+		return write(GatewayDimension.DATETIME, GatewaySimulator.formatTime(d) + "*" + GatewaySimulator.formatDate(d));
 	}
 
 	/**
 	 * Change the time of the gateway!
-	 * @param address
+	 * @param address not used (a gateway has no address), kept for compatibility
 	 * @param sec
 	 * @param min
 	 * @param hour
-	 * @return
+	 * @return ACK or NACK
 	 */
 	public String time(String address, int sec, int min, int hour) {
-
-		Calendar c = new GregorianCalendar();
-		c.set(Calendar.SECOND, sec);
-		c.set(Calendar.HOUR_OF_DAY, sec);
-		c.set(Calendar.DAY_OF_MONTH, sec);
-		Date d = new Date();
-		d.setStateValue(new DateState(c.getTime()));
-
-		return ControllerStateManagement.executeCommand(
-				MessageFormat.format(
-						OpenWebNetConstant.DIMENSION_WRITE,
-						new Object[] {
-								GatewayStatusConverter.OPEN_WEB_WHO,
-								"",
-								GatewayStatusConverter.GatewayDimension.TIME.getCode(),
-								formatDimension(d.getValueList())
-						}
-				)
-		);
+		ZonedDateTime d = ZonedDateTime.now().withHour(hour).withMinute(min).withSecond(sec);
+		return write(GatewayDimension.TIME, GatewaySimulator.formatTime(d));
 	}
-	
-	private String formatDimension(List<DimensionValue> valueList) {
-		StringBuilder sb = new StringBuilder();
-		for (DimensionValue value : valueList) {
-			sb.append(value.getValue());
-			sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
-		}
-		
-		if (sb.length() > 0) {
-			sb.setLength(sb.length()-1);
-		}
-		
-		return sb.toString();
+
+	private String write(GatewayDimension dimension, String values) {
+		// *#13**#<dim>*<values>##
+		return ControllerStateManagement.executeCommand(
+				"*#" + GatewayStatusConverter.OPEN_WEB_WHO + "**#" + dimension.getCode() + "*" + values + "##");
 	}
 }

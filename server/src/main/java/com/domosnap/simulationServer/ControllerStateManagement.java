@@ -76,9 +76,31 @@ public class ControllerStateManagement {
 	}	
 	
 	/**
+	 * Send a frame to all the monitor sessions. Called by the server, and by a module that sends values without any
+	 * request (for example the active power during a subscription).
+	 * ACK and NACK are never sent on a monitor: a real gateway sends them only on the session that sent the frame.
+	 * @param frame the frame to send
+	 */
+	public synchronized static void monitor(String frame) {
+		if (frame == null || OpenWebNetConstant.ACK.equals(frame) || OpenWebNetConstant.NACK.equals(frame)) {
+			return;
+		}
+		synchronized (monitorList) {
+			// Monitor session closed is only detected when we try to lunch a command on it
+			// So, here we clone the monitor list since in monitor(command) method, if monitor session has been closed,
+			// it is removed from the monitorList => cause a concurrent modification not prevented by the lock because we
+			// are in the same thread...
+			List<MonitorSession> monitorList2 = new ArrayList<>(monitorList);
+			for (MonitorSession monitor : monitorList2) {
+				monitor.monitor(frame);
+			}
+		}
+	}
+
+	/**
 	 * Simulate the execution of the command.
 	 * @param command command to execute
-	 * @return the result of the command
+	 * @return the result of the command: ACK or NACK, never null
 	 */
 	public synchronized static String executeCommand(String command) {
 		try {
@@ -88,80 +110,65 @@ public class ControllerStateManagement {
 			ControllerSimulator cc;
 			synchronized (controllerCommandList) {
 				cc = controllerCommandList.get(who);
-			
-				if (cc != null) {
-					result = cc.execute(command);
-				} else {
-					log.finest(Session.SERVER, "Command not supported [" + command + "]");
-					result = OpenWebNetConstant.NACK;
-				}
-	
-				if (!OpenWebNetConstant.NACK.equalsIgnoreCase(result)) {
-					synchronized (monitorList) {
-						// Monitor session closed is only detected when we try to lunch a command on it
-						// So, here we clone the monitor list since in monitor(command) method, if monitor session has been closed,
-						// it is removed from the monitorList => cause a concurrent modification not prevented by the lock because we
-						// are in the same thread...
-						List<MonitorSession> monitorList2 = new ArrayList<>(monitorList);
-						for (MonitorSession monitor : monitorList2) {
-							monitor.monitor(command);
-						}
-					}
-				}
+			}
+			if (cc != null) {
+				result = cc.execute(command);
+			} else {
+				log.finest(Session.SERVER, "Command not supported [" + command + "]");
+				result = OpenWebNetConstant.NACK;
+			}
+
+			if (result == null) {
+				result = OpenWebNetConstant.NACK;
+			}
+			if (!OpenWebNetConstant.NACK.equalsIgnoreCase(result) && cc != null && cc.isSentOnMonitor(command)) {
+				monitor(command);
 			}
 			return result;
-		} catch (ParseException e) {
-			log.finest(Session.SERVER, "Error during parsing command [" + command + "]");
-			e.printStackTrace();
-			return null;
+		} catch (ParseException | RuntimeException e) {
+			log.finest(Session.SERVER, "Error during the execution of the command [" + command + "]: " + e);
+			return OpenWebNetConstant.NACK;
 		}
 	}
 	
 	/**
 	 * Simulate the execution of the command (status request)
 	 * @param command the status request to execute
-	 * @return the status
+	 * @return the status frames followed by ACK, or NACK. Never empty.
 	 */
 	public synchronized static List<String> executeStatus(String command) {
+		List<String> result = new ArrayList<>();
 		try {
 			CommandParser parser = CommandParser.parse(command);
 			String who = parser.getWho();
 			ControllerSimulator cc;
-
 			synchronized (controllerCommandList) {
 				cc = controllerCommandList.get(who);
-			
-				if (cc != null) {
-					List<String> result = cc.status(command);
-					if (!result.isEmpty()){				
-						synchronized (monitorList) {
-							// Monitor session closed is only detected when we try to lunch a command on it
-							// So, here we clone the monitor list since in monitor(command) method, if monitor session has been closed,
-							// it is removed from the monitorList => cause a concurrent modification not prevented by the lock because we
-							// are in the same thread...
-							List<MonitorSession> monitorList2 = new ArrayList<>(monitorList);
-							for (MonitorSession monitor : monitorList2) {
-								for (String c : result) {
-									if (!OpenWebNetConstant.NACK.equalsIgnoreCase(c)) {
-										monitor.monitor(c);
-									}
-								}
-							}
-						}
-					}
-					return result;
-				} else {
-					log.info(Session.SERVER, "Error during parsing command [" + command + "]");
-					return new ArrayList<>();
-				}
-				
 			}
-		} catch (ParseException e) {
-			log.finest(Session.SERVER, "Error during parsing command [" + command + "]");
-			e.printStackTrace();
-			List<String> result = new ArrayList<>();
-			result.add(OpenWebNetConstant.NACK);
-			return result;
+			if (cc != null) {
+				List<String> status = cc.status(command);
+				if (status != null) {
+					result.addAll(status);
+				}
+			} else {
+				log.info(Session.SERVER, "Status request not supported [" + command + "]");
+			}
+		} catch (ParseException | RuntimeException e) {
+			log.finest(Session.SERVER, "Error during the execution of the status request [" + command + "]: " + e);
+			result.clear();
 		}
+
+		if (result.isEmpty()) {
+			result.add(OpenWebNetConstant.NACK);
+		} else if (!result.contains(OpenWebNetConstant.NACK)) {
+			for (String frame : result) {
+				monitor(frame);
+			}
+			// The client waits for the end of the answer: always finish with an ACK
+			if (!OpenWebNetConstant.ACK.equals(result.get(result.size() - 1))) {
+				result.add(OpenWebNetConstant.ACK);
+			}
+		}
+		return result;
 	}
 }

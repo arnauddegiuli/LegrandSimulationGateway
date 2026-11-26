@@ -32,8 +32,10 @@ import java.util.List;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.Log.Session;
+import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.OpenWebNetCommand;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.TokenMgrError;
 
 public class CommandSession {
 	private Socket client; // liaison avec client
@@ -117,9 +119,10 @@ public class CommandSession {
 							write(string);
 						}
 					}	
-				} catch (ParseException e) {
-					log.finest(Session.SERVER, "Error during parsing command [" + lue + "]: command is not supported or wrong...");
-					e.printStackTrace();
+				} catch (ParseException | RuntimeException | TokenMgrError e) {
+					// Never stay silent: the client would wait for its timeout and close the session
+					log.finest(Session.SERVER, "Error during parsing command [" + lue + "]: command is not supported or wrong... " + e);
+					write(OpenWebNetConstant.NACK);
 				}
 				
 			}

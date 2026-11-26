@@ -31,4 +31,12 @@ public interface ControllerSimulator {
 	public String execute(String command);
 	public List<String> status(String command);
 	public String getWho();
+
+	/**
+	 * @param command a command accepted by {@link #execute(String)}
+	 * @return true (default) to send the command on the monitor sessions, as a real gateway does for a state change
+	 */
+	default boolean isSentOnMonitor(String command) {
+		return true;
+	}
 }

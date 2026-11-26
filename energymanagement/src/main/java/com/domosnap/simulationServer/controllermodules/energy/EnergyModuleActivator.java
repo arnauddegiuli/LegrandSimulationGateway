@@ -52,6 +52,7 @@ public class EnergyModuleActivator implements BundleActivator {
 
 	@Override
 	public void stop(BundleContext arg0) throws Exception {
-		ControllerStateManagement.registerControllerCommand(energyModule);
+		ControllerStateManagement.unRegisterControllerCommand(energyModule);
+		energyModule.shutdown();
 	}
 }

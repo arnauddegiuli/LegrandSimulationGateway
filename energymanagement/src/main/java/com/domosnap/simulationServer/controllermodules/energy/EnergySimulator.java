@@ -26,192 +26,252 @@ package com.domosnap.simulationServer.controllermodules.energy;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.MissingResourceException;
+import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import com.domosnap.engine.Log;
 import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.CommandEnum;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
 import com.domosnap.engine.adapter.openwebnet.conversion.counter.CounterConverter;
-import com.domosnap.engine.device.counter.PowerCounter;
-import com.domosnap.simulationServer.Server;
+import com.domosnap.simulationServer.ControllerStateManagement;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 import com.domosnap.simulationServer.controllermodules.DimensionManager;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
-import com.domosnap.simulationServer.controllermodules.UnknownDeviceException;
 
+/**
+ * Energy management (WHO 18) simulator.
+ * <p>
+ * Supported:
+ * <ul>
+ * <li>{@code *#18*<where>*113##}: active power (random value).</li>
+ * <li>{@code *#18*<where>*51##}, {@code 53}, {@code 54}: totalizers (values of energydimension.properties).</li>
+ * <li>{@code *#18*<where>*#1200#1*<minutes>##}: subscription to the active power. During {@code <minutes>}
+ * minutes (0 to 255, 0 stops it) the active power is sent on the monitor sessions every few seconds.</li>
+ * </ul>
+ * Anything else (unknown counter, unknown dimension, energy history 511 / 513 / 514, command 57...) gets a NACK.
+ */
 public class EnergySimulator implements ControllerSimulator {
+
+	/** System property: period of the active power sent during a subscription, in milliseconds. */
+	public static final String SUBSCRIPTION_PERIOD_PROPERTY = "simulator.energy.subscriptionPeriodMs";
+	private static final long DEFAULT_SUBSCRIPTION_PERIOD_MS = 3000;
+
+	/** Dimension of the active power subscription (chapter 5.2.15 / 5.2.16). */
+	static final String ACTIVE_POWER_SUBSCRIPTION = "1200";
+	/** Parameter of the 1200 dimension: 1 = active power. */
+	private static final String ACTIVE_POWER_SUBSCRIPTION_TYPE = "1";
+	private static final int MAX_SUBSCRIPTION_MINUTES = 255;
 
 	private static StatusManager statusList;
 	private static DimensionManager dimensionListManager;
 	private final Log log = new Log(EnergySimulator.class.getSimpleName());
 
+	private final Random random = new Random();
+	private final Map<String, ScheduledFuture<?>> subscriptions = new ConcurrentHashMap<>();
+	private final long subscriptionPeriodMs;
+	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "energy-active-power-subscription");
+		t.setDaemon(true);
+		return t;
+	});
+
 	public EnergySimulator(StatusManager statusList, DimensionManager sm) {
 		EnergySimulator.statusList = statusList;
 		dimensionListManager = sm;
+		subscriptionPeriodMs = Long.getLong(SUBSCRIPTION_PERIOD_PROPERTY, DEFAULT_SUBSCRIPTION_PERIOD_MS);
 	}
-	
+
 	public static void setStatusManager(DimensionManager dimensionListManager) {
 		EnergySimulator.dimensionListManager = dimensionListManager;
 	}
-	
+
+	/**
+	 * Stop all the subscriptions. Called when the module stops.
+	 */
+	public void shutdown() {
+		scheduler.shutdownNow();
+		subscriptions.clear();
+	}
+
 	@Override
 	public String execute(String command) {
 		try {
 			CommandParser parser = CommandParser.parse(command);
-
-			// No adress group and environment nore general TODO = manange in parser
-			// Command direct on a controller
-			updateController(parser.getWhere(), parser);
-			
-			return OpenWebNetConstant.ACK;
-
-		} catch (ParseException | UnsupportedOperationException e) {
+			String where = parser.getWhere();
+			if (!isKnownCounter(where)) {
+				log.finest(Log.Session.SERVER, "Counter doesn't exist [" + command + "]");
+				return OpenWebNetConstant.NACK;
+			}
+			if (CommandEnum.DIMENSION_WRITE == parser.getType()
+					&& ACTIVE_POWER_SUBSCRIPTION.equals(parser.getDimension())
+					&& List.of(ACTIVE_POWER_SUBSCRIPTION_TYPE).equals(parser.getDimensionParams())) {
+				return subscribe(where, parser.getDimensionList());
+			}
+			// TODO 57, 58, 59, 510...
 			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]");
 			return OpenWebNetConstant.NACK;
-		} catch (UnknownDeviceException e) {
-			log.finest(Log.Session.SERVER, e.getMessage());
-			return OpenWebNetConstant.NACK;
-		} catch (MissingResourceException e) {
-			log.finest(Log.Session.SERVER, "Device doesn't exist [" + command + "]");
+		} catch (ParseException | RuntimeException e) {
+			log.finest(Log.Session.SERVER, "Command not supported [" + command + "]: " + e);
 			return OpenWebNetConstant.NACK;
 		}
 	}
-	
-	private void updateController(String where, CommandParser parser) throws UnknownDeviceException {
-		
-		String what = parser.getWhat();
-		if (what != null) { // status
-			if (!statusList.containsKey(where)) {
-				throw new UnknownDeviceException(PowerCounter.class, where, null);
-			}
-			
-			// TODO 57
-			// TODO 58
-			// TODO 59
-			// TODO 510
-			switch (what) {
-//			case "57": {
-//				
-//				yield type;
-//			}
-			default:
-				throw new IllegalArgumentException("Unexpected value: " + what);
-			}
 
-			
-//			throw new UnsupportedOperationException("Command not supported [" + where + ":" + what +  "]");
-		} else { // dimension
-			String dimension = parser.getDimension();
-//			List<DimensionValue> dimensionList = parser.getDimensionList();
-//
-//			String id = where + "-" + dimension;
-//			if (!dimensionListManager.containsKey(id)) {
-//				throw new UnknownDeviceException(PowerCounter.class, where, null);
-//			}
-//			
-//			if (HeatingZoneConverter.HeatingZoneDimension.MEASURE_TEMPERATURE.getCode().equals(dimension)
-//					|| HeatingZoneConverter.HeatingZoneDimension.SET_TEMPERATURE.getCode().equals(dimension)
-//					|| HeatingZoneConverter.HeatingZoneDimension.LOCAL_OFFSET.getCode().equals(dimension)
-//					) {
-//				dimensionListManager.put(id, dimensionList);
-//				
-//			} else {
-				throw new UnsupportedOperationException("Command not supported [" + where + ":" + dimension +  "]");
-//			}
+	/**
+	 * Start (or stop for 0 minute) sending the active power of a counter on the monitor sessions.
+	 */
+	private String subscribe(String where, List<DimensionValue> values) {
+		int minutes;
+		try {
+			if (values.size() != 1) {
+				return OpenWebNetConstant.NACK;
+			}
+			minutes = Integer.parseInt(values.get(0).getValue());
+		} catch (NumberFormatException e) {
+			return OpenWebNetConstant.NACK;
 		}
+		if (minutes < 0 || minutes > MAX_SUBSCRIPTION_MINUTES) {
+			return OpenWebNetConstant.NACK;
+		}
+
+		ScheduledFuture<?> previous = subscriptions.remove(where);
+		if (previous != null) {
+			previous.cancel(false);
+		}
+		if (minutes == 0) {
+			log.fine(Log.Session.SERVER, "End of the active power subscription of counter [" + where + "]");
+			return OpenWebNetConstant.ACK;
+		}
+
+		long end = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(minutes);
+		log.fine(Log.Session.SERVER, "Active power subscription of counter [" + where + "] for " + minutes + " min");
+		ScheduledFuture<?>[] self = new ScheduledFuture<?>[1];
+		self[0] = scheduler.scheduleAtFixedRate(() -> {
+			if (System.currentTimeMillis() >= end) {
+				subscriptions.remove(where, self[0]);
+				self[0].cancel(false);
+				log.fine(Log.Session.SERVER, "Active power subscription of counter [" + where + "] expired");
+				return;
+			}
+			ControllerStateManagement.monitor(activePower(where));
+		}, subscriptionPeriodMs, subscriptionPeriodMs, TimeUnit.MILLISECONDS);
+		subscriptions.put(where, self[0]);
+		return OpenWebNetConstant.ACK;
 	}
 
 	@Override
 	public List<String> status(String command) {
-		List<String> result = new ArrayList<String>();
+		List<String> result = new ArrayList<>();
 		try {
 			CommandParser parser = CommandParser.parse(command);
-			
-			// Command direct on a controller
-			String status;
-			try {
-				status = updateStatus(parser.getWhere(), parser);
-				if (status != null) {
-					result.add(status);
-				}
-			} catch (UnknownDeviceException e) {
-				log.finest(Log.Session.SERVER, e.getMessage());
+			String status = updateStatus(parser.getWhere(), parser);
+			if (status == null) {
 				result.add(OpenWebNetConstant.NACK);
-				return result;
+			} else {
+				result.add(status);
+				result.add(OpenWebNetConstant.ACK);
 			}
-
-
-			result.add(OpenWebNetConstant.ACK);
-		} catch (ParseException e) {
-			log.finest(Log.Session.SERVER, "Unexpected error during parsing command ["+ command +"] (probably unsupported command or feature from the command)");
+		} catch (ParseException | RuntimeException e) {
+			log.finest(Log.Session.SERVER, "Status request not supported [" + command + "]: " + e);
+			result.clear();
 			result.add(OpenWebNetConstant.NACK);
 		}
 		return result;
 	}
-	
-	private String updateStatus(String where, CommandParser parser) throws UnknownDeviceException {
-		
-		String dimension = parser.getDimension();
-		if (dimension == null) { // status
-			if (!statusList.containsKey(where)) {
-				throw new UnknownDeviceException(PowerCounter.class, where, null);
-			}
-			String what = statusList.get(where);
-			return what == null ? null : MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {getWho(), what, where} );
-		} else { //dimension
 
-			String id = where + "-" + dimension;
-			if (!dimensionListManager.containsKey(id)) {
-				throw new UnknownDeviceException(PowerCounter.class, where, null);
+	/**
+	 * @return the answer to the request, or null if the counter, the dimension or the request is not supported.
+	 */
+	private String updateStatus(String where, CommandParser parser) {
+		if (CommandEnum.DIMENSION_REQUEST != parser.getType()) {
+			// Status request (*#18*where##), or a dimension with its values: not supported
+			if (parser.getDimension() == null && statusList.containsKey(where)) {
+				String what = statusList.get(where);
+				return MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {getWho(), what, where});
 			}
-			
-			
-			// TODO chapter 5.2.15 Start senting instantaneous consumption 1200
-			// TODO chapter 5.2.16 Stop senting instantaneous consumption 1200
-			// TODO chapter 5.2.17 Request the  daily totalizers on an hourl basis 511
-			// TODO 512
-			// TODO 513
-			// TODO 514
-			// TODO chapter 5.2.20 Request energy totalizer per month 52
-			// TODO chapter 5.2.24 Request totalizers 72
-			// 
-			
-			
-			// TODO chapter 5.2.23
-			
-			if (CounterConverter.CounterDimension.ACTIVE_POWER.getCode().equals(dimension)) {
-				// Chapter 5.2.18 Request active power 113
-				return MessageFormat.format(OpenWebNetConstant.DIMENSION_18_STATUS_RESULT, new Object[] {
-						getWho(), where, dimension, "" + new Random().nextInt(14000) });
-			} else if(CounterConverter.CounterDimension.ENERGY_UNIT_TOTALIZER.getCode().equals(dimension) ||
-					CounterConverter.CounterDimension.PARTIAL_TOTALIZER_FOR_CURRENT_MONTH.getCode().equals(dimension) ||
-					CounterConverter.CounterDimension.PARTIAL_TOTALIZER_FOR_CURRENT_DAY.getCode().equals(dimension)
-					) {
-				// chapter 5.2.19 Request energy totalizer 51
-				// chapter 5.2.21 Request partial totalizer for current month 53
-				// chapter 5.2.22 Request partial totalizer for current day 54
-				List<DimensionValue> dimensionList = dimensionListManager.get(where + "-" + dimension);
-				
-				StringBuilder sb = new StringBuilder();
-				for (DimensionValue dv : dimensionList) {
-					sb.append(dv.getValue());
-					sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
-				}
-				sb.setLength(sb.length() - 1);
-				return MessageFormat.format(OpenWebNetConstant.DIMENSION_18_STATUS_RESULT, new Object[] {
-						getWho(), where, dimension, sb.toString() });
-				
-			} else {
-				throw new UnsupportedOperationException("Command not supported [" + where + ":" + dimension +  "]");
+			log.finest(Log.Session.SERVER, "Request not supported for counter [" + where + "]");
+			return null;
+		}
+
+		String dimension = parser.getDimension();
+		if (!parser.getDimensionParams().isEmpty()) {
+			// TODO energy history: 511#M#D, 512#M, 513#M, 514#M
+			log.finest(Log.Session.SERVER, "Dimension not supported [" + where + ":" + dimension + parser.getDimensionParams() + "]");
+			return null;
+		}
+		if (!dimensionListManager.containsKey(where + "-" + dimension)) {
+			log.finest(Log.Session.SERVER, "Unknown counter or dimension [" + where + ":" + dimension + "]");
+			return null;
+		}
+
+		// TODO chapter 5.2.20 Request energy totalizer per month 52
+		// TODO chapter 5.2.24 Request totalizers 72
+		if (CounterConverter.CounterDimension.ACTIVE_POWER.getCode().equals(dimension)) {
+			// Chapter 5.2.18 Request active power 113
+			return activePower(where);
+		} else if (CounterConverter.CounterDimension.ENERGY_UNIT_TOTALIZER.getCode().equals(dimension)
+				|| CounterConverter.CounterDimension.PARTIAL_TOTALIZER_FOR_CURRENT_MONTH.getCode().equals(dimension)
+				|| CounterConverter.CounterDimension.PARTIAL_TOTALIZER_FOR_CURRENT_DAY.getCode().equals(dimension)) {
+			// chapter 5.2.19 Request energy totalizer 51
+			// chapter 5.2.21 Request partial totalizer for current month 53
+			// chapter 5.2.22 Request partial totalizer for current day 54
+			List<DimensionValue> dimensionList = dimensionListManager.get(where + "-" + dimension);
+			StringBuilder sb = new StringBuilder();
+			for (DimensionValue dv : dimensionList) {
+				sb.append(dv.getValue());
+				sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
+			}
+			sb.setLength(sb.length() - 1);
+			return MessageFormat.format(OpenWebNetConstant.DIMENSION_18_STATUS_RESULT, new Object[] {
+					getWho(), where, dimension, sb.toString() });
+		}
+		log.finest(Log.Session.SERVER, "Dimension not supported [" + where + ":" + dimension + "]");
+		return null;
+	}
+
+	/**
+	 * @return the active power frame of a counter: *#18*where*113*watt##
+	 */
+	private String activePower(String where) {
+		return MessageFormat.format(OpenWebNetConstant.DIMENSION_18_STATUS_RESULT, new Object[] {
+				getWho(), where, CounterConverter.CounterDimension.ACTIVE_POWER.getCode(),
+				String.valueOf(random.nextInt(14000)) });
+	}
+
+	/**
+	 * A counter exists if it has at least one dimension in energydimension.properties.
+	 */
+	private boolean isKnownCounter(String where) {
+		if (where == null || where.isEmpty()) {
+			return false;
+		}
+		String prefix = where + "-";
+		for (String key : dimensionListManager.keySet()) {
+			if (key.startsWith(prefix)) {
+				return true;
 			}
 		}
+		return false;
+	}
+
+	/**
+	 * A real gateway doesn't send the subscription (*#18*where*#1200#1*minutes##) on the monitor: it sends the active
+	 * power.
+	 */
+	@Override
+	public boolean isSentOnMonitor(String command) {
+		return false;
 	}
 
 	@Override
 	public String getWho() {
 		return CounterConverter.OPEN_WEB_WHO;
-	}	
+	}
 }

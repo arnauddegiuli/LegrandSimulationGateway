@@ -40,7 +40,9 @@ import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
 public class Server {
 
 	private final static Log log = new Log(Server.class.getSimpleName());
-	private int port = 1234;
+	public static final int DEFAULT_PORT = 1234;
+
+	private final int port;
 	private final Integer password = 12345;
 	private static final int nonce = 603356072;
 	private final int poolSize = 50;
@@ -49,16 +51,33 @@ public class Server {
 	private final ExecutorService pool;
 
 	public Server() throws IOException {
+		this(DEFAULT_PORT);
+	}
+
+	/**
+	 * @param port the port to listen on, 0 for a free port (see {@link #getPort()})
+	 */
+	public Server(int port) throws IOException {
 		log.debugLevel = true;
 		log.errorLevel = true;
 		log.infolevel = true;
 		log.finestLevel = true;
 		serverSocket = new ServerSocket(port);
+		this.port = serverSocket.getLocalPort();
 		pool = Executors.newFixedThreadPool(poolSize);
 	}
 
+	public int getPort() {
+		return port;
+	}
+
 	public void stop() {
-		pool.shutdown();
+		try {
+			serverSocket.close();
+		} catch (IOException e) {
+			log.severe(Session.SERVER, "Error when closing the server socket: " + e.getMessage());
+		}
+		pool.shutdownNow();
 	}
 
 	public void start() {
@@ -68,6 +87,10 @@ public class Server {
 				pool.execute(new Handler(serverSocket.accept()));
 			}
 		} catch (IOException e) {
+			if (serverSocket.isClosed()) {
+				log.finest(Log.Session.SERVER, "Server stopped.");
+				return;
+			}
 			log.finest(Log.Session.SERVER, "Error during Socket creation : "
 					+ e.getMessage());
 			System.exit(1);
@@ -78,14 +101,13 @@ public class Server {
 	public static void main(String args[]) {
 
 		try {
-			Server s = new Server();
-
-			// définition du port
+			int port;
 			try {
-				s.port = Integer.parseInt(args[0]);
+				port = Integer.parseInt(args[0]);
 			} catch (Exception e) {
-				s.port = 1234; // valeur par défaut
+				port = DEFAULT_PORT; // valeur par défaut
 			}
+			Server s = new Server(port);
 
 			s.start();
 		} catch (IOException e) {
@@ -131,10 +153,11 @@ public class Server {
 					}
 					
 					log.fine(Session.SERVER, "Start Monitor Session...");
-					write(Session.MONITOR, OpenWebNetConstant.ACK, versClient);
+					// Register before the ACK: the client can send a command as soon as it gets it
 					ControllerStateManagement.registerMonitorSession(
 							new MonitorSession(socket, versClient)
 					);
+					write(Session.MONITOR, OpenWebNetConstant.ACK, versClient);
 
 				} else if (OpenWebNetConstant.COMMAND_SESSION
 						.equalsIgnoreCase(sessionType)) {
@@ -182,9 +205,8 @@ public class Server {
     				if (client != null && !client.isInputShutdown()) {
     					ci = depuisClient.read();
     					if (ci == -1) {
-    						// System.out.println("End of read from socket.");
-    						// client = null;
-    						// break;
+    						// End of stream: the client closed the connection during the handshake
+    						break;
     					} else {
     						c = (char) ci;
     						if (c == '#' && indice > 1

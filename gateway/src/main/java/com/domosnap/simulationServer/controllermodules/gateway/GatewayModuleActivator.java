@@ -51,7 +51,7 @@ public class GatewayModuleActivator implements BundleActivator {
 
 	@Override
 	public void stop(BundleContext arg0) throws Exception {
-		ControllerStateManagement.registerControllerCommand(gatewayModule);
+		ControllerStateManagement.unRegisterControllerCommand(gatewayModule);
 	}
 	
 	
