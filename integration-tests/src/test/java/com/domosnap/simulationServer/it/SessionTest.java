@@ -15,8 +15,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * openwebnet-simulator-fixes.md fix 2 (never close the session, never stay silent) and fix 5 (no ACK / NACK on the
- * monitor).
+ * Sessions: never close the session, never stay silent (an unsupported frame gets a NACK), and no ACK / NACK on the
+ * monitor.
  */
 class SessionTest {
 
@@ -34,7 +34,7 @@ class SessionTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = {
-			"*#1*99##",              // light that doesn't exist
+			"*#1*39##",              // light that doesn't exist
 			"*#99*1##",              // unknown WHO (status request)
 			"*99*1*1##",             // unknown WHO (command)
 			"*#18*51*113##",         // counter that doesn't exist
@@ -77,7 +77,7 @@ class SessionTest {
 		try (OpenWebNetClient monitor = OpenWebNetClient.monitor(simulator.port());
 				OpenWebNetClient command = OpenWebNetClient.command(simulator.port())) {
 			assertEquals(List.of(NACK), command.request("*#18*51*113##"));
-			assertEquals(List.of(NACK), command.request("*1*1*99##"));
+			assertEquals(List.of(NACK), command.request("*1*1*39##"));
 			assertEquals(List.of(), monitor.readFor(500));
 		}
 	}

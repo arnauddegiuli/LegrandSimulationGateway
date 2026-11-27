@@ -1,8 +1,5 @@
 package com.domosnap.simulationServer.controllermodules.automation;
 
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-
 /*
  * #%L
  * DomoSnap Legrand Simulation Gateway AutomationModule
@@ -26,39 +23,77 @@ import java.io.FileNotFoundException;
  * #L%
  */
 
-import java.text.MessageFormat;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 
-import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.openwebnet.conversion.shutter.ShutterStatusConverter;
 import com.domosnap.simulationServer.ControllerStateManagement;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
 
+/**
+ * Felix shell commands of the shutters (scope "automation"). The actions send an OpenWebNet frame, as a client does;
+ * the reads ({@link #list()}, {@link #status(String)}) look at the states of the StatusManager.
+ * <p>
+ * In the gogo shell, quote a group (# starts a comment otherwise): {@code automation:up "#7"}.
+ */
 public class AutomationCommand {
-	
+
 	// OSGi Shell Function
-	static final String[] functions = { "up", "down", "stop", "loadConfiguration" };
-	
+	static final String[] functions = { "up", "down", "stop", "level", "list", "status", "loadConfiguration" };
+
+	private final AutomationSimulator simulator;
+
+	public AutomationCommand(AutomationSimulator simulator) {
+		this.simulator = simulator;
+	}
+
+	/** Move up a shutter, an area, a group (#G) or the general (0). */
 	public String up(String address) {
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {new ShutterStatusConverter().getOpenWebWho() , ShutterStatusConverter.AutomationStatus.AUTOMATION_UP.getCode(), address} ));
+		return ControllerStateManagement.executeCommand(frame("1", address));
 	}
-	
+
+	/** Move down. */
 	public String down(String address) {
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {new ShutterStatusConverter().getOpenWebWho(), ShutterStatusConverter.AutomationStatus.AUTOMATION_DOWN.getCode(), address} ));
+		return ControllerStateManagement.executeCommand(frame("2", address));
 	}
-	
+
+	/** Stop. */
 	public String stop(String address) {
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {new ShutterStatusConverter().getOpenWebWho(), ShutterStatusConverter.AutomationStatus.AUTOMATION_STOP.getCode(), address} ));	
+		return ControllerStateManagement.executeCommand(frame("0", address));
 	}
-	
+
+	/** Go to a level, 0 (closed) to 100 (opened): advanced shutters only. */
+	public String level(String address, int level) {
+		return ControllerStateManagement.executeCommand(
+				"*#" + simulator.getWho() + "*" + address + "*#11#0*" + level + "##");
+	}
+
+	/** @return the state of every shutter */
+	public String list() {
+		StringBuilder sb = new StringBuilder();
+		for (ShutterPoint p : simulator.getStatusManager().values()) {
+			sb.append(p).append(System.lineSeparator());
+		}
+		return sb.toString();
+	}
+
+	/** @return the state of a shutter */
+	public String status(String address) {
+		ShutterPoint p = simulator.getStatusManager().get(address);
+		return p == null ? "No shutter " + address : p.toString();
+	}
+
+	/** Replace the states by the configuration of a file (same format as automation.properties). */
 	public String loadConfiguration(String file) {
 		try {
 			FileInputStream fis = new FileInputStream(file);
-			AutomationSimulator.setStatusManager(new StatusManager(fis));
+			AutomationSimulator.setStatusManager(ShutterPoint.statusManager(fis));
 		} catch (FileNotFoundException e) {
 			e.printStackTrace();
 			return "Load failed.";
 		}
-		
 		return "Load done (at least file exist...).";
+	}
+
+	private String frame(String what, String address) {
+		return "*" + simulator.getWho() + "*" + what + "*" + address + "##";
 	}
 }

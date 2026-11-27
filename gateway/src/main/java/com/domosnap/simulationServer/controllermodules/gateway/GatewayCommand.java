@@ -40,7 +40,26 @@ public class GatewayCommand {
 	// OSGi Shell Function	
 	static final String[] functions = {
 		"date", 			"datetime",
-		"time"};
+		"time", "status"};
+
+	private final GatewaySimulator simulator;
+
+	public GatewayCommand(GatewaySimulator simulator) {
+		this.simulator = simulator;
+	}
+
+	/**
+	 * @return the values of the simulated gateway (time, date, IP address, model, versions, uptime...), without
+	 *         sending anything on the monitor
+	 */
+	public String status() {
+		StringBuilder sb = new StringBuilder();
+		for (GatewayDimension d : GatewayDimension.values()) {
+			java.util.List<String> answer = simulator.status("*#" + GatewayStatusConverter.OPEN_WEB_WHO + "**" + d.getCode() + "##");
+			sb.append(d.name().toLowerCase()).append(": ").append(answer.get(0)).append(System.lineSeparator());
+		}
+		return sb.toString();
+	}
 	
 	/**
 	 * Change the date of the gateway

@@ -31,7 +31,6 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
 import com.domosnap.simulationServer.ControllerStateManagement;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
 
 public class AutomationModuleActivator implements BundleActivator {
 
@@ -40,14 +39,14 @@ public class AutomationModuleActivator implements BundleActivator {
 	@Override
 	public void start(BundleContext context) throws Exception {
 		
-		automationModule = new AutomationSimulator(new StatusManager(context.getBundle().getResource("automation.properties").openConnection().getInputStream()));
+		automationModule = new AutomationSimulator(ShutterPoint.statusManager(context.getBundle().getResource("automation.properties").openConnection().getInputStream()));
 		
 		Dictionary<String, Object> dict = new Hashtable<String, Object>();
 		dict.put("osgi.command.scope", "automation");
 		dict.put("osgi.command.function", AutomationCommand.functions);
 
 		
-		context.registerService(AutomationCommand.class.getName(), new AutomationCommand(), dict);
+		context.registerService(AutomationCommand.class.getName(), new AutomationCommand(automationModule), dict);
 		
 		
 		ControllerStateManagement.registerControllerCommand(automationModule);

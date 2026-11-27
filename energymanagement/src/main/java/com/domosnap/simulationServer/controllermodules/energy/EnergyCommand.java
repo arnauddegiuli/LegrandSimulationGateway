@@ -23,51 +23,52 @@ package com.domosnap.simulationServer.controllermodules.energy;
  * #L%
  */
 
-public class EnergyCommand {
-	
-	// OSGi Shell Function	
-	static final String[] functions = {
-//		"desiredTemperature", "currentTemperature"
-			};
+import java.util.List;
 
-//	/**
-//	 * Change the temperature of the heating system
-//	 * @param day
-//	 * @param month
-//	 * @param year
-//	 * @return
-//	 */
-//	public String desiredTemperature(double temperature, String address) {
-//		DesiredTemperature dt = new DesiredTemperature();
-//		dt.setDesiredTemperature(temperature);
-//		dt.setMode(1);
-//		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
-//	}
-//	
-//	/**
-//	 * Simulate the current temperature of a zone
-//	 * @param day
-//	 * @param month
-//	 * @param year
-//	 * @return
-//	 */
-//	public String currentTemperature(double temperature, String address) {
-//		MeasureTemperature dt = new MeasureTemperature();
-//		dt.setMeasuredTemperature(temperature);
-//		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
-//	}
-//	
-//	private String formatDimension(List<DimensionValue> valueList) {
-//		StringBuilder sb = new StringBuilder();
-//		for (DimensionValue value : valueList) {
-//			sb.append(value.getValue());
-//			sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
-//		}
-//		
-//		if (sb.length() > 0) {
-//			sb.setLength(sb.length()-1);
-//		}
-//		
-//		return sb.toString();
-//	}
+import com.domosnap.simulationServer.ControllerStateManagement;
+
+/**
+ * Felix shell commands of the energy counters (scope "energy"). The reads ({@link #list()}, {@link #status(String)})
+ * look at the counters of the StatusManager and at their simulated consumption, without sending anything on the
+ * monitor; {@link #subscribe(String, int)} sends an OpenWebNet frame, as a client does.
+ */
+public class EnergyCommand {
+
+	// OSGi Shell Function
+	static final String[] functions = { "list", "status", "subscribe" };
+
+	private final EnergySimulator simulator;
+
+	public EnergyCommand(EnergySimulator simulator) {
+		this.simulator = simulator;
+	}
+
+	/** @return every counter */
+	public String list() {
+		StringBuilder sb = new StringBuilder();
+		for (EnergyCounter c : simulator.getStatusManager().values()) {
+			sb.append(c).append(System.lineSeparator());
+		}
+		return sb.toString();
+	}
+
+	/** @return a counter and its consumption now: active power (113), today (54), month (53), totalizer (51) */
+	public String status(String where) {
+		EnergyCounter c = simulator.getStatusManager().get(where);
+		if (c == null) {
+			return "No counter " + where;
+		}
+		StringBuilder sb = new StringBuilder(c.toString());
+		for (String dimension : List.of("113", "54", "53", "51")) {
+			List<String> answer = simulator.status("*#" + simulator.getWho() + "*" + where + "*" + dimension + "##");
+			sb.append(System.lineSeparator()).append(answer.get(0));
+		}
+		return sb.toString();
+	}
+
+	/** Send the active power on the monitor during some minutes (0 stops it): {@code *#18*<where>*#1200#1*<min>##}. */
+	public String subscribe(String where, int minutes) {
+		return ControllerStateManagement.executeCommand(
+				"*#" + simulator.getWho() + "*" + where + "*#1200#1*" + minutes + "##");
+	}
 }

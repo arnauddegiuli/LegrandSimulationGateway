@@ -31,8 +31,6 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
 import com.domosnap.simulationServer.ControllerStateManagement;
-import com.domosnap.simulationServer.controllermodules.DimensionManager;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
 
 public class EnergyModuleActivator implements BundleActivator {
 
@@ -40,12 +38,12 @@ public class EnergyModuleActivator implements BundleActivator {
 	
 	@Override
 	public void start(BundleContext context) throws Exception {
-		energyModule = new EnergySimulator(new StatusManager(context.getBundle().getResource("energystatus.properties").openConnection().getInputStream()), new DimensionManager(context.getBundle().getResource("energydimension.properties").openConnection().getInputStream()));
+		energyModule = new EnergySimulator(EnergyCounter.statusManager(context.getBundle().getResource("energy.properties").openConnection().getInputStream()));
 		Dictionary<String, Object> dict = new Hashtable<String, Object>();
 		dict.put("osgi.command.scope", "energy");
 		dict.put("osgi.command.function", EnergyCommand.functions);
 
-		context.registerService(EnergyCommand.class.getName(), new EnergyCommand(), dict);
+		context.registerService(EnergyCommand.class.getName(), new EnergyCommand(energyModule), dict);
 		
 		ControllerStateManagement.registerControllerCommand(energyModule);
 	}

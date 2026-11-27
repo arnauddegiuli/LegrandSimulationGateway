@@ -32,6 +32,7 @@ import com.domosnap.engine.Log.Session;
 import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseException;
+import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.TokenMgrError;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
 
 public class ControllerStateManagement {
@@ -125,7 +126,7 @@ public class ControllerStateManagement {
 				monitor(command);
 			}
 			return result;
-		} catch (ParseException | RuntimeException e) {
+		} catch (ParseException | RuntimeException | TokenMgrError e) {
 			log.finest(Session.SERVER, "Error during the execution of the command [" + command + "]: " + e);
 			return OpenWebNetConstant.NACK;
 		}
@@ -153,7 +154,7 @@ public class ControllerStateManagement {
 			} else {
 				log.info(Session.SERVER, "Status request not supported [" + command + "]");
 			}
-		} catch (ParseException | RuntimeException e) {
+		} catch (ParseException | RuntimeException | TokenMgrError e) {
 			log.finest(Session.SERVER, "Error during the execution of the status request [" + command + "]: " + e);
 			result.clear();
 		}

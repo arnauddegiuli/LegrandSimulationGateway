@@ -1,6 +1,8 @@
 package com.domosnap.simulationServer;
 
 import java.io.IOException;
+import java.util.Dictionary;
+import java.util.Hashtable;
 
 /*
  * #%L
@@ -35,8 +37,13 @@ public class HomeSnapServerActivator implements BundleActivator {
 	private final Log log = new Log(HomeSnapServerActivator.class.getSimpleName());
 
 	@Override
-	public void start(BundleContext arg0) throws Exception {
+	public void start(BundleContext context) throws Exception {
 		new Thread(new Handler()).start();
+
+		Dictionary<String, Object> dict = new Hashtable<>();
+		dict.put("osgi.command.scope", "simulator");
+		dict.put("osgi.command.function", SimulatorCommand.functions);
+		context.registerService(SimulatorCommand.class.getName(), new SimulatorCommand(), dict);
 	}
 
 	@Override

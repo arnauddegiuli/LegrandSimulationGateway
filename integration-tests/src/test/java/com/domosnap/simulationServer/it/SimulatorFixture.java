@@ -6,10 +6,14 @@ import java.time.Clock;
 
 import com.domosnap.simulationServer.ControllerStateManagement;
 import com.domosnap.simulationServer.Server;
-import com.domosnap.simulationServer.controllermodules.DimensionManager;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
+import com.domosnap.simulationServer.controllermodules.automation.AutomationSimulator;
+import com.domosnap.simulationServer.controllermodules.automation.ShutterPoint;
+import com.domosnap.simulationServer.controllermodules.heating.HeatingPoint;
+import com.domosnap.simulationServer.controllermodules.heating.HeatingSimulator;
+import com.domosnap.simulationServer.controllermodules.energy.EnergyCounter;
 import com.domosnap.simulationServer.controllermodules.energy.EnergySimulator;
 import com.domosnap.simulationServer.controllermodules.gateway.GatewaySimulator;
+import com.domosnap.simulationServer.controllermodules.light.LightPoint;
 import com.domosnap.simulationServer.controllermodules.light.LightSimulator;
 
 /**
@@ -22,6 +26,10 @@ final class SimulatorFixture implements AutoCloseable {
 
 	private final Server server;
 	private final EnergySimulator energy;
+	private final GatewaySimulator gateway;
+	private final LightSimulator light;
+	private final AutomationSimulator automation;
+	private final HeatingSimulator heating;
 	private final Thread thread;
 
 	SimulatorFixture() throws IOException {
@@ -35,10 +43,15 @@ final class SimulatorFixture implements AutoCloseable {
 		System.setProperty(EnergySimulator.SUBSCRIPTION_PERIOD_PROPERTY, String.valueOf(SUBSCRIPTION_PERIOD_MS));
 		server = new Server(0);
 
-		ControllerStateManagement.registerControllerCommand(new LightSimulator(new StatusManager(resource("light.properties"))));
-		ControllerStateManagement.registerControllerCommand(new GatewaySimulator());
-		energy = new EnergySimulator(new StatusManager(resource("energystatus.properties")),
-				new DimensionManager(resource("energydimension.properties")), clock);
+		light = new LightSimulator(LightPoint.statusManager(resource("light.properties")));
+		ControllerStateManagement.registerControllerCommand(light);
+		automation = new AutomationSimulator(ShutterPoint.statusManager(resource("automation.properties")));
+		ControllerStateManagement.registerControllerCommand(automation);
+		heating = new HeatingSimulator(HeatingPoint.statusManager(resource("heating.properties")));
+		ControllerStateManagement.registerControllerCommand(heating);
+		gateway = new GatewaySimulator();
+		ControllerStateManagement.registerControllerCommand(gateway);
+		energy = new EnergySimulator(EnergyCounter.statusManager(resource("energy.properties")), clock);
 		ControllerStateManagement.registerControllerCommand(energy);
 
 		thread = new Thread(server::start, "simulator-under-test");
@@ -48,6 +61,26 @@ final class SimulatorFixture implements AutoCloseable {
 
 	int port() {
 		return server.getPort();
+	}
+
+	LightSimulator light() {
+		return light;
+	}
+
+	AutomationSimulator automation() {
+		return automation;
+	}
+
+	HeatingSimulator heating() {
+		return heating;
+	}
+
+	EnergySimulator energy() {
+		return energy;
+	}
+
+	GatewaySimulator gateway() {
+		return gateway;
 	}
 
 	private static InputStream resource(String name) throws IOException {
@@ -61,6 +94,8 @@ final class SimulatorFixture implements AutoCloseable {
 	@Override
 	public void close() {
 		energy.shutdown();
+		light.shutdown();
+		automation.shutdown();
 		server.stop();
 	}
 }

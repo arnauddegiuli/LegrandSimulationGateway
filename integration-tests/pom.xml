@@ -49,6 +49,16 @@
 			<version>${project.version}</version>
 		</dependency>
 		<dependency>
+			<groupId>com.domosnap.simulationServer.controllermodules</groupId>
+			<artifactId>automation</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.domosnap.simulationServer.controllermodules</groupId>
+			<artifactId>heating</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 			<version>${junit.version}</version>
@@ -60,8 +70,11 @@
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-surefire-plugin</artifactId>
-				<version>${surefire.version}</version>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<!-- Tests only: no jar -->
+					<skipIfEmpty>true</skipIfEmpty>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

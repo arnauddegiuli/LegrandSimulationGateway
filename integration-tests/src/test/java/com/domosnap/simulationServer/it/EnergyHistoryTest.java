@@ -31,7 +31,7 @@ class EnergyHistoryTest {
 	private static final Clock CLOCK = Clock.fixed(
 			ZonedDateTime.of(2026, 11, 26, 19, 30, 0, 0, ZoneId.of("Europe/Paris")).toInstant(),
 			ZoneId.of("Europe/Paris"));
-	/** Value of 5101-51 in energydimension.properties: energy before 2026. */
+	/** Totalizer base of the counter 5101 in energy.properties: energy before 2026. */
 	private static final long TOTALIZER_BASE = 2005412;
 
 	private static SimulatorFixture simulator;

@@ -17,7 +17,7 @@ import com.domosnap.engine.adapter.openwebnet.conversion.core.CommandEnum;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
 
 /**
- * openwebnet-simulator-fixes.md fix 1: active power subscription (WHO 18, dimension 1200).
+ * Active power subscription (WHO 18, dimension 1200, doc/WHO_18.pdf §5.2.15 / §5.2.16).
  */
 class EnergyTest {
 

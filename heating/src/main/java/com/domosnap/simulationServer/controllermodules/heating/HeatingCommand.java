@@ -24,54 +24,97 @@ package com.domosnap.simulationServer.controllermodules.heating;
  */
 
 
-import java.text.MessageFormat;
-import java.util.List;
-
-import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.openwebnet.conversion.core.dimension.DimensionValue;
-import com.domosnap.engine.adapter.openwebnet.conversion.heating.HeatingZoneConverter;
-import com.domosnap.engine.adapter.openwebnet.conversion.heating.dimension.DesiredTemperature;
-import com.domosnap.engine.adapter.openwebnet.conversion.heating.dimension.MeasureTemperature;
 import com.domosnap.simulationServer.ControllerStateManagement;
 
+/**
+ * Felix shell commands of the heating (scope "heating"). The actions send an OpenWebNet frame, as a client does; the
+ * reads ({@link #list()}, {@link #status(String)}) look at the states of the StatusManager.
+ * <p>
+ * Temperatures in °C (21.5); a zone is its number (1 to 99), or #N via the central unit. In the gogo shell,
+ * quote what starts with # (a comment otherwise): {@code heating:mode "#11" 303}, {@code heating:status "#0"}.
+ */
 public class HeatingCommand {
-	
-	// OSGi Shell Function	
+
+	// OSGi Shell Function
 	static final String[] functions = {
-		"desiredTemperature", "currentTemperature"};
+		"desiredTemperature", "currentTemperature", "mode", "central", "offset", "list", "status"};
+
+	private final HeatingSimulator simulator;
+
+	public HeatingCommand(HeatingSimulator simulator) {
+		this.simulator = simulator;
+	}
 
 	/**
-	 * Change the temperature of the heating system
-	 * @return
+	 * Set the set point of a zone, in heating mode: {@code *#4*<zone>*#14*<T>*1##}.
 	 */
 	public String desiredTemperature(double temperature, String address) {
-		DesiredTemperature dt = new DesiredTemperature();
-		dt.setDesiredTemperature(temperature);
-		dt.setMode(1);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.SET_TEMPERATURE, formatDimension(dt.getValueList())}));
+		return desiredTemperature(temperature, address, 1);
 	}
-	
+
 	/**
-	 * Simulate the current temperature of a zone
-	 * @return
+	 * Set the set point of a zone (or of the central unit #0) in a mode: 1 heating, 2 conditioning, 3 generic.
+	 */
+	public String desiredTemperature(double temperature, String address, int mode) {
+		return ControllerStateManagement.executeCommand(
+				"*#" + simulator.getWho() + "*" + address + "*#14*" + temperature(temperature) + "*" + mode + "##");
+	}
+
+	/**
+	 * Simulate the measured temperature of a zone: {@code *#4*<zone>*#0*<T>##}.
 	 */
 	public String currentTemperature(double temperature, String address) {
-		MeasureTemperature dt = new MeasureTemperature();
-		dt.setMeasuredTemperature(temperature);
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.DIMENSION_WRITE, new Object[] {HeatingZoneConverter.OPEN_WEB_WHO, address, HeatingZoneConverter.HeatingZoneDimension.MEASURE_TEMPERATURE.getCode(), formatDimension(dt.getValueList())}));
+		return ControllerStateManagement.executeCommand(
+				"*#" + simulator.getWho() + "*" + address + "*#0*" + temperature(temperature) + "##");
 	}
-	
-	private String formatDimension(List<DimensionValue> valueList) {
+
+	/**
+	 * Set the operation mode of a zone: 102 / 202 / 302 (antifreeze, protection), 103 / 203 / 303 (off),
+	 * 111 / 211 / 311 (automatic), 40 (local release).
+	 */
+	public String mode(String address, String what) {
+		return ControllerStateManagement.executeCommand("*" + simulator.getWho() + "*" + what + "*" + address + "##");
+	}
+
+	/**
+	 * Command of the central unit: 303, 102, 202, programs 1101..., scenarios 1201..., holidays 13002#3103...
+	 */
+	public String central(String what) {
+		return mode("#0", what);
+	}
+
+	/** @return the state of the central unit */
+	public String central() {
+		return status(HeatingPoint.CENTRAL_KEY);
+	}
+
+	/**
+	 * Simulate the local offset knob of a zone: 00, 01 / 11 (+1 / -1), 02 / 12, 03 / 13, 4 (off), 5 (protection).
+	 */
+	public String offset(String address, String knob) {
+		return ControllerStateManagement.executeCommand(
+				"*#" + simulator.getWho() + "*" + address + "*#13*" + knob + "##");
+	}
+
+	/** @return the state of every zone, probe, actuator and of the central unit */
+	public String list() {
 		StringBuilder sb = new StringBuilder();
-		for (DimensionValue value : valueList) {
-			sb.append(value.getValue());
-			sb.append(OpenWebNetConstant.DIMENSION_SEPARATOR);
+		for (HeatingPoint p : simulator.getStatusManager().values()) {
+			sb.append(p).append(System.lineSeparator());
 		}
-		
-		if (sb.length() > 0) {
-			sb.setLength(sb.length()-1);
-		}
-		
 		return sb.toString();
+	}
+
+	/** @return the state of a zone, a probe ({@code 111}), an actuator ({@code 11#1}) or the central unit (#0) */
+	public String status(String address) {
+		String key = HeatingPoint.CENTRAL_WHERE.equals(address) || HeatingPoint.CENTRAL_KEY.equals(address)
+				? HeatingPoint.CENTRAL_KEY : address;
+		HeatingPoint p = simulator.getStatusManager().get(key);
+		return p == null ? "No heating device " + address : p.toString();
+	}
+
+	/** 21.5 -> 0215 */
+	private static String temperature(double temperature) {
+		return String.format("%04d", Math.round(temperature * 10));
 	}
 }

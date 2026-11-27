@@ -46,7 +46,6 @@ import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.ParseExcept
 import com.domosnap.engine.adapter.openwebnet.conversion.counter.CounterConverter;
 import com.domosnap.simulationServer.ControllerStateManagement;
 import com.domosnap.simulationServer.controllermodules.ControllerSimulator;
-import com.domosnap.simulationServer.controllermodules.DimensionManager;
 import com.domosnap.simulationServer.controllermodules.StatusManager;
 
 /**
@@ -56,8 +55,8 @@ import com.domosnap.simulationServer.controllermodules.StatusManager;
  * Requests (answer on the command session, then ACK, and on the monitor):
  * <ul>
  * <li>{@code *#18*<w>*113##} active power (W), §5.2.18;</li>
- * <li>{@code *#18*<w>*51##} energy totalizer (Wh), §5.2.19: value of energydimension.properties plus the current
- * year;</li>
+ * <li>{@code *#18*<w>*51##} energy totalizer (Wh), §5.2.19: base of the counter (energy.properties) plus the
+ * current year;</li>
  * <li>{@code *#18*<w>*52#<yy>#<M>##} energy of a month, §5.2.20;</li>
  * <li>{@code *#18*<w>*53##} current month, {@code 54} current day, §5.2.21 / §5.2.22;</li>
  * <li>{@code *#18*<w>*511#<M>#<D>##} energy of a day hour by hour (tags 1 to 24, then 25 = total), §5.2.17. The
@@ -100,8 +99,9 @@ public class EnergySimulator implements ControllerSimulator {
 	/** Tag of the total in the 511 and 512 frames. */
 	private static final int TOTAL_TAG = 25;
 
-	private static StatusManager statusList;
-	private static DimensionManager dimensionListManager;
+	/** The status of the counters (what of {@code *#18*<where>##}), by where. */
+	/** The counters: the single source of truth, also readable by the Felix shell commands. */
+	private StatusManager<EnergyCounter> counters;
 	private final Log log = new Log(EnergySimulator.class.getSimpleName());
 
 	private final EnergyHistory history;
@@ -114,22 +114,28 @@ public class EnergySimulator implements ControllerSimulator {
 		return t;
 	});
 
-	public EnergySimulator(StatusManager statusList, DimensionManager sm) {
-		this(statusList, sm, Clock.systemDefaultZone());
+	/**
+	 * @param counters the counters, created with {@link EnergyCounter#fromConfiguration(String, String)} (see
+	 *                 {@link EnergyCounter#statusManager(java.io.InputStream)})
+	 */
+	public EnergySimulator(StatusManager<EnergyCounter> counters) {
+		this(counters, Clock.systemDefaultZone());
 	}
 
 	/**
 	 * @param clock clock of the simulated consumption (a fixed clock gives fixed values, for the tests)
 	 */
-	public EnergySimulator(StatusManager statusList, DimensionManager sm, Clock clock) {
-		EnergySimulator.statusList = statusList;
-		dimensionListManager = sm;
+	public EnergySimulator(StatusManager<EnergyCounter> counters, Clock clock) {
+		this.counters = counters;
 		history = new EnergyHistory(clock);
 		subscriptionPeriodMs = Long.getLong(SUBSCRIPTION_PERIOD_PROPERTY, DEFAULT_SUBSCRIPTION_PERIOD_MS);
 	}
 
-	public static void setStatusManager(DimensionManager dimensionListManager) {
-		EnergySimulator.dimensionListManager = dimensionListManager;
+	/**
+	 * @return the counters, by where
+	 */
+	public StatusManager<EnergyCounter> getStatusManager() {
+		return counters;
 	}
 
 	/**
@@ -282,9 +288,6 @@ public class EnergySimulator implements ControllerSimulator {
 	private List<String> updateStatus(String where, CommandParser parser) {
 		if (CommandEnum.DIMENSION_REQUEST != parser.getType()) {
 			// Status request (*#18*where##), or a dimension with its values: not supported
-			if (parser.getDimension() == null && statusList.containsKey(where)) {
-				return List.of(statusFrame(statusList.get(where), where));
-			}
 			log.finest(Log.Session.SERVER, "Request not supported for counter [" + where + "]");
 			return null;
 		}
@@ -383,10 +386,6 @@ public class EnergySimulator implements ControllerSimulator {
 		return "*#" + getWho() + "*" + where + "*" + dimension + "*" + values + "##";
 	}
 
-	private String statusFrame(String what, String where) {
-		return "*" + getWho() + "*" + what + "*" + where + "##";
-	}
-
 	// ------------------------------------------------------------------ Helpers
 
 	/**
@@ -408,12 +407,11 @@ public class EnergySimulator implements ControllerSimulator {
 	}
 
 	/**
-	 * @return the base of the totalizer 51: value of energydimension.properties (energy before the current year)
+	 * @return the base of the totalizer 51 (energy before the current year)
 	 */
-	private static long totalizerBase(String where) {
-		List<DimensionValue> values = dimensionListManager.get(where + "-"
-				+ CounterConverter.CounterDimension.ENERGY_UNIT_TOTALIZER.getCode());
-		return values == null || values.isEmpty() ? 0 : Long.parseLong(values.get(0).getValue());
+	private long totalizerBase(String where) {
+		EnergyCounter counter = counters.get(where);
+		return counter == null ? 0 : counter.totalizerBase;
 	}
 
 	private static int[] ints(List<String> params) {
@@ -424,19 +422,7 @@ public class EnergySimulator implements ControllerSimulator {
 		return result;
 	}
 
-	/**
-	 * A counter exists if it has at least one dimension in energydimension.properties.
-	 */
-	private static boolean isKnownCounter(String where) {
-		if (where == null || where.isEmpty()) {
-			return false;
-		}
-		String prefix = where + "-";
-		for (String key : dimensionListManager.keySet()) {
-			if (key.startsWith(prefix)) {
-				return true;
-			}
-		}
-		return false;
+	private boolean isKnownCounter(String where) {
+		return where != null && counters.containsKey(where);
 	}
 }

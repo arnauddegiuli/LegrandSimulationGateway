@@ -31,7 +31,6 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
 import com.domosnap.simulationServer.ControllerStateManagement;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
 
 public class LightModuleActivator implements BundleActivator {
 
@@ -40,13 +39,13 @@ public class LightModuleActivator implements BundleActivator {
 	@Override
 	public void start(BundleContext context) throws Exception {
 		
-		lightModule = new LightSimulator(new StatusManager(context.getBundle().getResource("light.properties").openConnection().getInputStream()));
+		lightModule = new LightSimulator(LightPoint.statusManager(context.getBundle().getResource("light.properties").openConnection().getInputStream()));
 		
 		Dictionary<String, Object> dict = new Hashtable<String, Object>();
 		dict.put("osgi.command.scope", "light");
 		dict.put("osgi.command.function", LightCommand.functions);
 
-		context.registerService(LightCommand.class.getName(), new LightCommand(), dict);
+		context.registerService(LightCommand.class.getName(), new LightCommand(lightModule), dict);
 		
 		ControllerStateManagement.registerControllerCommand(lightModule);
 	}

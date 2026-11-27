@@ -22,7 +22,7 @@ import com.domosnap.engine.adapter.openwebnet.conversion.core.CommandEnum;
 import com.domosnap.engine.adapter.openwebnet.conversion.core.parser.CommandParser;
 
 /**
- * openwebnet-simulator-fixes.md fix 3 (send the values, not the request) and fix 4 (apply the time setting).
+ * Gateway (WHO 13): the values of a simulated gateway (not the request sent back), and the time setting.
  */
 class GatewayTest {
 

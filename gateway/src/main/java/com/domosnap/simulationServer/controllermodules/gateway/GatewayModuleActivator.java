@@ -44,7 +44,7 @@ public class GatewayModuleActivator implements BundleActivator {
 		dict.put("osgi.command.function", GatewayCommand.functions);
 
 		
-		context.registerService(GatewayCommand.class.getName(), new GatewayCommand(), dict);
+		context.registerService(GatewayCommand.class.getName(), new GatewayCommand(gatewayModule), dict);
 		
 		ControllerStateManagement.registerControllerCommand(gatewayModule);
 	}

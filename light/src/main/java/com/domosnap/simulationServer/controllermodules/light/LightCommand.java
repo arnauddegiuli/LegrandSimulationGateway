@@ -1,8 +1,5 @@
 package com.domosnap.simulationServer.controllermodules.light;
 
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-
 /*
  * #%L
  * DomoSnap Legrand Simulation Gateway LightModule
@@ -26,36 +23,71 @@ import java.io.FileNotFoundException;
  * #L%
  */
 
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 
-import java.text.MessageFormat;
-
-import com.domosnap.engine.adapter.openwebnet.connector.OpenWebNetConstant;
-import com.domosnap.engine.adapter.openwebnet.conversion.light.LightStatusConverter;
 import com.domosnap.simulationServer.ControllerStateManagement;
-import com.domosnap.simulationServer.controllermodules.StatusManager;
 
+/**
+ * Felix shell commands of the lighting (scope "light"). The actions send an OpenWebNet frame, as a client does; the
+ * reads ({@link #list()}, {@link #status(String)}) look at the states of the StatusManager.
+ * <p>
+ * In the gogo shell, quote a group (# starts a comment otherwise): {@code light:off "#9"}.
+ */
 public class LightCommand {
-	
+
 	// OSGi Shell Function
-	static final String[] functions = { "on", "off", "loadConfiguration"};
-	
+	static final String[] functions = { "on", "off", "level", "list", "status", "loadConfiguration" };
+
+	private final LightSimulator simulator;
+
+	public LightCommand(LightSimulator simulator) {
+		this.simulator = simulator;
+	}
+
+	/** Turn on a light point, a dimmer (at its last level), an area, a group (#G) or the general (0). */
 	public String on(String address) {
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {new LightStatusConverter().getOpenWebWho(), LightStatusConverter.LightStatus.LIGHT_ON.getCode(), address} ));
+		return send("1", address);
 	}
-	
+
+	/** Turn off. */
 	public String off(String address) {
-		return ControllerStateManagement.executeCommand(MessageFormat.format(OpenWebNetConstant.COMMAND, new Object[] {new LightStatusConverter().getOpenWebWho(), LightStatusConverter.LightStatus.LIGHT_OFF.getCode(), address} ));
+		return send("0", address);
 	}
-	
+
+	/** Set the level of a dimmer: 2 (20%) to 10 (100%). */
+	public String level(String address, int level) {
+		return send(String.valueOf(level), address);
+	}
+
+	/** @return the state of every light point and dimmer */
+	public String list() {
+		StringBuilder sb = new StringBuilder();
+		for (LightPoint p : simulator.getStatusManager().values()) {
+			sb.append(p).append(System.lineSeparator());
+		}
+		return sb.toString();
+	}
+
+	/** @return the state of a light point or of a dimmer */
+	public String status(String address) {
+		LightPoint p = simulator.getStatusManager().get(address);
+		return p == null ? "No light point " + address : p.toString();
+	}
+
+	/** Replace the states by the configuration of a file (same format as light.properties). */
 	public String loadConfiguration(String file) {
 		try {
 			FileInputStream fis = new FileInputStream(file);
-			LightSimulator.setStatusManager(new StatusManager(fis));
+			LightSimulator.setStatusManager(LightPoint.statusManager(fis));
 		} catch (FileNotFoundException e) {
 			e.printStackTrace();
 			return "Load failed.";
 		}
-		
 		return "Load done (at least file exist...).";
+	}
+
+	private String send(String what, String address) {
+		return ControllerStateManagement.executeCommand("*" + simulator.getWho() + "*" + what + "*" + address + "##");
 	}
 }
